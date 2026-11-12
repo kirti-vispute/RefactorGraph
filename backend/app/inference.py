@@ -48,12 +48,19 @@ from ml.preprocessing.label_rules import LabelThresholds
 from ml.preprocessing.metrics import class_metrics, function_metrics
 from scripts.augment_graphs_with_codebert import _snippet
 from scripts.extract_codebert_embeddings import mean_pool
-from scripts.train_hybrid_baseline import HYBRID_NODE_DIMS
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_DIR = ROOT / "models" / "experiment_fe_dominant" / "seed_43"
 CODEBERT_NAME = "microsoft/codebert-base"
 MAX_LENGTH = 256
+
+# Mirrors scripts/train_hybrid_baseline.py:HYBRID_NODE_DIMS -- inlined here
+# so serving doesn't pull in that script's sklearn/torch_geometric.loader
+# imports (extra RSS the 512MB free-tier host can't spare).
+HYBRID_NODE_DIMS = {
+    "module": 1, "class": 3 + 768, "method": 5 + 768, "function": 5 + 768,
+    "attribute": 1, "parameter": 1, "import": 1,
+}
 
 # Only affects the `y` ground-truth labels graph_builder attaches to nodes
 # (see ml/graph/graph_builder.py docstring), never the feature vectors the
@@ -94,7 +101,12 @@ class ModelBundle:
         self.norm_stats = {nt: (torch.tensor(m), torch.tensor(s)) for nt, (m, s) in raw_norm.items()}
 
         self.tokenizer = AutoTokenizer.from_pretrained(CODEBERT_NAME)
-        self.codebert = AutoModel.from_pretrained(CODEBERT_NAME).to(self.device)
+        # bf16 + low_cpu_mem_usage loads weights straight into half precision
+        # (no fp32 intermediate), roughly halving peak RAM -- needed to fit
+        # the 512MB free-tier host this is served from.
+        self.codebert = AutoModel.from_pretrained(
+            CODEBERT_NAME, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+        ).to(self.device)
         self.codebert.eval()
 
     @torch.no_grad()
@@ -105,7 +117,7 @@ class ModelBundle:
             sources, truncation=True, max_length=MAX_LENGTH, padding=True, return_tensors="pt",
         ).to(self.device)
         out = self.codebert(**enc).last_hidden_state
-        return mean_pool(out, enc["attention_mask"]).cpu()
+        return mean_pool(out, enc["attention_mask"]).float().cpu()
 
     def _apply_norm(self, data):
         for nt, (mean, std) in self.norm_stats.items():
