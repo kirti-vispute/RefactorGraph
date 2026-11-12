@@ -1,0 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0
+torch-geometric==2.8.0.post1
+scikit-learn==1.8.0
+transformers==5.15.1
+tqdm
+numpy
+fastapi
+uvicorn[standard]
