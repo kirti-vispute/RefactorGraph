@@ -1,5 +1,6 @@
 import { ArrowRightLeft, Boxes, CheckCircle2, Ruler } from 'lucide-react'
 import { COLORS, SMELL_LABELS } from '../constants'
+import { VerdictBadge } from './Verdict'
 
 const CARD_ACCENT = {
   long_method: COLORS.warning,
@@ -88,6 +89,7 @@ export default function DetectionSummary({ results, selected, onSelect }) {
                       {SMELL_LABELS[task]}
                     </span>
                     <span className="truncate font-mono" style={{ color: COLORS.textPrimary }}>{p.name}</span>
+                    <VerdictBadge verdict={p.verdict} />
                   </span>
                   <span className="shrink-0 font-mono tabular-nums text-xs" style={{ color: COLORS.textSecondary }}>
                     {(p.probability * 100).toFixed(1)}%

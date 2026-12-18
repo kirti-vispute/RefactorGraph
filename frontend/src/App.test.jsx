@@ -65,3 +65,27 @@ describe('App end-to-end flow', () => {
     expect(screen.getByRole('button', { name: /analyze code/i })).toBeInTheDocument()
   })
 })
+
+describe('mode navigation', () => {
+  it('switches between single-file, repository and pull-request modes', async () => {
+    render(<App />)
+    expect(screen.getByRole('tab', { name: /single file/i })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.click(screen.getByRole('tab', { name: /repository/i }))
+    expect(screen.getByRole('button', { name: /analyze repository/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/upload repository zip/i)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: /pull request/i }))
+    expect(screen.getByRole('button', { name: /analyze pr/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: /single file/i }))
+    expect(screen.getByRole('button', { name: /analyze code/i })).toBeInTheDocument()
+  })
+
+  it('repository form validates before calling the API', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('tab', { name: /repository/i }))
+    await userEvent.click(screen.getByRole('button', { name: /analyze repository/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/enter a github repository/i)
+  })
+})

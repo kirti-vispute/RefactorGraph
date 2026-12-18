@@ -16,11 +16,20 @@ and points at the standard refactoring technique for each.
 
 ## Target Smells
 
-| Smell | Recommended Refactoring |
-|---|---|
-| Long Method | Extract Method |
-| Feature Envy | Move Method |
-| God Class | Split Class |
+| Smell | Detector | Recommended Refactoring |
+|---|---|---|
+| Long Method | model | Extract Method |
+| Feature Envy | model | Move Method |
+| God Class | model | Split Class |
+| Long Parameter List | rule (> 5 parameters) | Introduce Parameter Object |
+| Complex Method | rule (cyclomatic complexity > 10) | Decompose Conditional / Extract Method |
+
+The first three are predicted by the trained model. Adding a fourth model
+smell would need labels and a retrain, which the frozen checkpoint rules
+out, so the last two are **rule-based**: they are measured directly from the
+syntax tree against fixed, published thresholds (pylint's `max-args=5`,
+McCabe's 10) and are always shown with a "rule" badge and the measured
+value, never as a Model Score.
 
 ## How It Works
 
@@ -139,13 +148,109 @@ excluded from GitHub. Repository commit IDs are recorded in
 artifacts require those artifacts separately. TEST remains closed;
 evaluation scripts are retained as an audit trail.
 
+## Metric Cross-check of the Model Smells
+
+The model learned to approximate the project's own smell definitions
+(`ml/preprocessing/label_rules.py`, thresholds in
+`configs/label_thresholds.json`). On every analysis the backend also
+re-computes those exact metrics with the same parser and rule code
+(`backend/app/smell_evidence.py`) and attaches the result next to the model
+output. The model's score, threshold and `predicted` flag are never changed.
+
+| Verdict | Meaning |
+|---|---|
+| `confirmed` | model flagged it and the measured metrics meet the definition |
+| `unconfirmed` | model flagged it but the metrics are below the definition (e.g. 14 statements vs the 15 needed); shown as lower confidence |
+| `metrics_only` | metrics meet the definition although the model score is below its threshold; listed as "Metric-confirmed Smells" (`metric_findings`, detector `metrics`) |
+
+Each verdict lists the measured value vs threshold (`Statements 16 >= 15`).
+Why: on a diagnostic sample of 1,491 definitions from the local VAL repos
+(starlette, sphinx; VAL was used for tuning, so this is optimistic) the model
+agreed with the definition at Long Method precision 0.80 / recall 0.93, and
+its scores moved when code was only reformatted, comments/docstrings removed,
+or locals renamed (15 of 1,473 predictions flipped, a few from >0.8 to <0.1).
+The metrics do not depend on formatting or identifier names.
+
+Limits: the definitions are rule-based *silver* labels, so agreeing with them
+shows the model is consistent with the project's own definition, not that
+the definition matches human judgement. The God Class definition counts
+docstring and comment lines in its LOC floor (192), so deleting docstrings can
+legitimately take a class below it. Feature Envy and God Class had too few
+positives in the sample (5 and 2) to report meaningful precision or recall.
+
+## Repositories, Pull Requests and the PR Assistant
+
+The UI has three modes: **Single file**, **Repository** and **Pull request**.
+
+**Repository mode** takes a GitHub repo (`owner/repo`, a URL, or a
+`/tree/<branch>` URL) or an uploaded ZIP. Archives are read in memory
+(nothing is extracted to disk) and capped on size, entry count and file
+count. Every `.py` file is parsed into a syntax tree
+(directories → files → classes → methods/functions, including nested defs,
+with exact line ranges), imports are resolved to the repository's own
+modules (absolute, relative, `from pkg import submodule`, `__init__.py`
+packages), and each file gets the same model analysis as `/analyze`. The
+UI shows the explorer tree with smell badges, a file-level import
+dependency graph, and a findings list; "Open full analysis" reuses the
+normal single-file results page for any file.
+
+"Syntax tree is verified" is a concrete check, not a claim of
+perfection: for every parsed file the number of classes and functions is
+counted three independent ways (a flat `ast.walk`, the scope-aware tree,
+and the nodes of the model graph) and the page says so if they ever
+disagree. Files that fail to parse are listed with the error. The parser
+is the server's Python (3.11 on Render), so code using newer syntax can be
+reported as a parse error.
+
+**Pull-request mode** takes a PR URL (or `owner/repo#N`), analyses only the
+changed `.py` files at the PR head (and base), and labels each smell
+**introduced** (flagged at head, not at base), **touched** (already there,
+but the diff changes it) or **pre-existing**. It also runs pre-merge checks:
+merge conflicts / behind base / blocked (GitHub's `mergeable_state`),
+leftover conflict markers, syntax errors, failing CI check runs, and a few
+hygiene hints. The **PR assistant** is a bounded tool-use agent (Claude, via
+the Anthropic API) with read-only tools over the fetched PR (diffs, file
+source, smell findings, CI failures). Paste an error or CI log and it
+diagnoses it and proposes the fix; it cannot push, comment or merge.
+Everything coming from a PR is treated as untrusted data in its prompt.
+
+**Webhook.** Point a GitHub `pull_request` webhook at `POST /webhooks/github`
+(content type `application/json`). With `GITHUB_WEBHOOK_SECRET` set the
+signature (`X-Hub-Signature-256`) is verified in constant time; unsigned or
+wrongly signed requests are rejected, and the endpoint is off (503) while
+the secret is unset. On `opened`/`reopened`/`synchronize`/`ready_for_review`
+it queues the analysis and, if `GITHUB_TOKEN` is set, posts (and later
+updates) a single comment on the PR (`WEBHOOK_POST_COMMENTS=0` disables
+that).
+
+Server settings (all optional, environment variables, never sent to the
+browser):
+
+| Variable | Effect |
+|---|---|
+| `GITHUB_TOKEN` | Higher GitHub rate limit, private repos, PR comments. Needs read access to contents/PRs/checks, and write access to issues/PRs only for comments. |
+| `GITHUB_WEBHOOK_SECRET` | Enables `/webhooks/github`. |
+| `ALLOW_UI_PR_COMMENTS=1` | Lets the UI's "post as a PR comment" checkbox work (needs `GITHUB_TOKEN`). Off by default because the endpoint is unauthenticated: anyone reaching it could otherwise post comments with your token. The signed webhook is unaffected. |
+| `ANTHROPIC_API_KEY` | Enables the PR assistant (`PR_AGENT_MODEL`, default `claude-opus-5-5`). Without it everything else works. |
+| `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 40 / 120 / 400 / 25). |
+| `REPO_MAX_DEFS` | Budget of classes+functions embedded per repo run (default 600). |
+| `CODEBERT_DTYPE=float32` | Run CodeBERT in fp32 instead of bf16: ~10x faster on CPUs without native bf16 (measured 1.4 s vs 15 s for the same file locally) for ~250 MB more RAM. Default stays bf16 (fits the 512 MB free tier), which makes big repos slow there. |
+
+The repo/PR/assistant endpoints are unauthenticated like the rest of the
+demo API; deploy behind your own access control before exposing a server
+that holds a `GITHUB_TOKEN` or `ANTHROPIC_API_KEY`.
+
 ## Testing
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest tests/       # backend/ML — 94 tests
-cd frontend && npx vitest run # frontend — 25 tests
+python -m pytest tests/       # backend/ML — 148 tests
+cd frontend && npx vitest run # frontend — 42 tests
 ```
+
+Tests never call GitHub or Anthropic: the GitHub client is exercised through
+a mock transport / fake, the agent loop through a fake client. The agent was
+therefore not exercised against the live Anthropic API.
 
 ## What This Project Does Not Do
 

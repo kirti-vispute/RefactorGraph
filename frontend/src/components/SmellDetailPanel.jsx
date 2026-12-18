@@ -1,4 +1,6 @@
 import { MousePointerClick } from 'lucide-react'
+import { EvidenceList } from './Verdict'
+import { VERDICT_META } from '../verdict'
 import { COLORS, NOT_AVAILABLE, REFACTORING_RECOMMENDATIONS, SMELL_LABELS } from '../constants'
 
 const TASK_ACCENT = {
@@ -62,6 +64,14 @@ export default function SmellDetailPanel({ selection }) {
             <span className="font-mono">{methodOrFunction}</span>
           </Field>
           <Field label="Source Lines">{lineRange}</Field>
+          {p.verdict && (
+            <div className="sm:col-span-2">
+              <Field label="Metric Check (project smell definition)" valueColor={VERDICT_META[p.verdict]?.color}>
+                <span className="mb-1.5 block">{VERDICT_META[p.verdict]?.hint}</span>
+                <EvidenceList evidence={p.evidence} />
+              </Field>
+            </div>
+          )}
           <div className="sm:col-span-2">
             <Field label="Structural Metrics for This Node">
               <span className="font-mono">{p.explanation || NOT_AVAILABLE}</span>

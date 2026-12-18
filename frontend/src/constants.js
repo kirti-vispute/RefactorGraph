@@ -6,6 +6,23 @@ export const SMELL_LABELS = {
   god_class: 'God Class',
 }
 
+// Rule-based smells (measured thresholds, not model output) -- shown with a
+// "rule" badge so nobody mistakes them for a Model Score.
+export const RULE_SMELL_LABELS = {
+  long_parameter_list: 'Long Parameter List',
+  complex_method: 'Complex Method',
+}
+
+export const ALL_SMELL_LABELS = { ...SMELL_LABELS, ...RULE_SMELL_LABELS }
+
+export const SMELL_COLORS = {
+  long_method: '#F2C94C',
+  feature_envy: '#FF6B6B',
+  god_class: '#9B7CFF',
+  long_parameter_list: '#45C2B8',
+  complex_method: '#F2994A',
+}
+
 export const REFACTORING_RECOMMENDATIONS = {
   long_method: 'Extract Method',
   feature_envy: 'Move Method',

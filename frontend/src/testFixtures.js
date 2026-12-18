@@ -52,3 +52,42 @@ export const MOCK_ANALYSIS = {
     },
   ],
 }
+
+// Shape mirrors backend/app/repo_analysis.py::analyze_repo's overview.
+export const MOCK_REPO_OVERVIEW = {
+  meta: { source: 'github', name: 'octo/demo', ref: 'main', description: 'Demo repo' },
+  summary: {
+    n_py_found: 3, n_files_analyzed: 2, n_parse_errors: 1, n_skipped: 0, truncated: false,
+    n_classes: 1, n_methods: 2, n_functions: 1, total_loc: 1234, n_import_edges: 1,
+    smell_totals: { long_method: 1, feature_envy: 0, god_class: 0, long_parameter_list: 1, complex_method: 0 },
+    n_model_detected: 1, n_rule_detected: 1,
+  },
+  integrity: { files_checked: 2, files_ok: 2, ok: true, mismatched_files: [] },
+  files: [
+    { path: 'pkg/core.py', loc: 40, status: 'ok', n_classes: 1, n_methods: 2, n_functions: 1, n_flagged: 2, smells: { long_method: 1, long_parameter_list: 1 } },
+    { path: 'pkg/util.py', loc: 10, status: 'ok', n_classes: 0, n_methods: 0, n_functions: 0, n_flagged: 0, smells: {} },
+    { path: 'pkg/broken.py', loc: 3, status: 'parse_error', error: 'invalid syntax (line 1)', n_flagged: 0, smells: {} },
+  ],
+  tree: {
+    type: 'dir', name: '', path: '', children: [{
+      type: 'dir', name: 'pkg', path: 'pkg', children: [
+        {
+          type: 'file', name: 'core.py', path: 'pkg/core.py', status: 'ok', smells: { long_method: 1, long_parameter_list: 1 },
+          defs: [{ id: 'pkg/core.py:3', kind: 'class', name: 'Engine', line_start: 3, line_end: 30, smells: [], children: [
+            { id: 'pkg/core.py:4', kind: 'method', name: 'run', line_start: 4, line_end: 29, smells: [{ smell: 'long_method', label: 'Long Method', detector: 'model', score: 0.93 }], children: [] },
+          ] }],
+        },
+        { type: 'file', name: 'util.py', path: 'pkg/util.py', status: 'ok', smells: {}, defs: [] },
+        { type: 'file', name: 'broken.py', path: 'pkg/broken.py', status: 'parse_error', error: 'invalid syntax (line 1)', smells: {}, defs: [] },
+      ],
+    }],
+  },
+  import_edges: [{ source: 'pkg/core.py', target: 'pkg/util.py', names: ['helper'], lineno: 1 }],
+  external_imports: [{ name: 'os', kind: 'stdlib', count: 2 }, { name: 'requests', kind: 'third_party', count: 1 }],
+  skipped: [],
+  top_findings: [
+    { smell: 'long_method', label: 'Long Method', detector: 'model', name: 'Engine.run', file: 'pkg/core.py', line_start: 4, line_end: 29, score: 0.93, detail: 'loc=26' },
+    { smell: 'long_parameter_list', label: 'Long Parameter List', detector: 'rule', name: 'many', file: 'pkg/core.py', line_start: 31, line_end: 33, score: null, detail: '7 parameters (limit 5)' },
+  ],
+  hotspots: [{ path: 'pkg/core.py', n_flagged: 2, smells: { long_method: 1 } }],
+}

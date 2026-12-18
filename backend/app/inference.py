@@ -31,7 +31,9 @@ not by name-matching.
 from __future__ import annotations
 
 import json
+import os
 import sys
+import threading
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -104,28 +106,48 @@ class ModelBundle:
         # bf16 + low_cpu_mem_usage loads weights straight into half precision
         # (no fp32 intermediate), roughly halving peak RAM -- needed to fit
         # the 512MB free-tier host this is served from.
+        # CODEBERT_DTYPE=float32 trades ~250MB extra RAM for much faster CPU
+        # inference on hosts without native bf16 (default stays bfloat16 so
+        # the deployed behaviour/footprint is unchanged).
+        dtype = torch.float32 if os.environ.get("CODEBERT_DTYPE", "").lower() in ("float32", "fp32") else torch.bfloat16
         self.codebert = AutoModel.from_pretrained(
-            CODEBERT_NAME, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+            CODEBERT_NAME, torch_dtype=dtype, low_cpu_mem_usage=True,
         ).to(self.device)
         self.codebert.eval()
+        # Single-file requests and background repo/PR jobs share one model;
+        # serialise forward passes (CPU-bound, and the 512MB host can't hold
+        # two big activation batches at once).
+        self._lock = threading.Lock()
 
     @torch.no_grad()
-    def _embed(self, sources: List[str]) -> torch.Tensor:
+    def _embed(self, sources: List[str], chunk: Optional[int] = None) -> torch.Tensor:
+        """`chunk=None` embeds every snippet in one padded batch (the original
+        single-file behaviour, unchanged). Repo/PR analysis passes a chunk
+        size so a file with hundreds of methods can't blow up activation
+        memory."""
         if not sources:
             return torch.zeros((0, self.codebert.config.hidden_size))
-        enc = self.tokenizer(
-            sources, truncation=True, max_length=MAX_LENGTH, padding=True, return_tensors="pt",
-        ).to(self.device)
-        out = self.codebert(**enc).last_hidden_state
-        return mean_pool(out, enc["attention_mask"]).float().cpu()
+        step = chunk or len(sources)
+        pooled = []
+        for i in range(0, len(sources), step):
+            enc = self.tokenizer(
+                sources[i:i + step], truncation=True, max_length=MAX_LENGTH, padding=True, return_tensors="pt",
+            ).to(self.device)
+            out = self.codebert(**enc).last_hidden_state
+            pooled.append(mean_pool(out, enc["attention_mask"]).float().cpu())
+        return pooled[0] if len(pooled) == 1 else torch.cat(pooled, dim=0)
 
     def _apply_norm(self, data):
         for nt, (mean, std) in self.norm_stats.items():
             if data[nt].x.shape[0] > 0:
                 data[nt].x = (data[nt].x - mean) / std
 
+    def predict(self, source: str, filename: str = "input.py", embed_chunk: Optional[int] = None) -> Dict[str, object]:
+        with self._lock:
+            return self._predict(source, filename, embed_chunk)
+
     @torch.no_grad()
-    def predict(self, source: str, filename: str = "input.py") -> Dict[str, object]:
+    def _predict(self, source: str, filename: str, embed_chunk: Optional[int]) -> Dict[str, object]:
         mod = parse_source(source, path=filename)
         if not mod.ok:
             raise ValueError(f"parse error: {mod.parse_error}")
@@ -164,13 +186,16 @@ class ModelBundle:
         for fn in mod.functions:
             function_sources.append(_snippet(text_lines, fn.lineno, fn.end_lineno))
 
-        data["class"].x = torch.cat([data["class"].x, self._embed(class_sources)], dim=1)
-        data["method"].x = torch.cat([data["method"].x, self._embed(method_sources)], dim=1)
-        data["function"].x = torch.cat([data["function"].x, self._embed(function_sources)], dim=1)
+        data["class"].x = torch.cat([data["class"].x, self._embed(class_sources, embed_chunk)], dim=1)
+        data["method"].x = torch.cat([data["method"].x, self._embed(method_sources, embed_chunk)], dim=1)
+        data["function"].x = torch.cat([data["function"].x, self._embed(function_sources, embed_chunk)], dim=1)
 
         self._apply_norm(data)
 
-        h = self.model(data.x_dict, data.edge_index_dict)
+        # A module with no classes/defs/imports has no edges at all (nothing
+        # to classify); the GNN cannot run on an edgeless graph, so it
+        # yields empty results instead of a 500.
+        h = self.model(data.x_dict, data.edge_index_dict) if data.edge_types else {}
 
         def probs_for(logits: torch.Tensor) -> List[float]:
             return torch.sigmoid(logits).tolist()

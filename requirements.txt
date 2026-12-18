@@ -9,3 +9,5 @@ optuna==4.9.0
 pandas==2.3.2
 fastapi
 uvicorn[standard]
+httpx
+anthropic

@@ -4,11 +4,12 @@ import AnalysisSummary from './AnalysisSummary'
 import Button from './Button'
 import CodeGraph from './CodeGraph'
 import DetectionSummary from './DetectionSummary'
+import RuleSmells from './RuleSmells'
 import SmellDetailPanel from './SmellDetailPanel'
 
 const TASKS = ['long_method', 'feature_envy', 'god_class']
 
-export default function ResultsPage({ analysis, onReset }) {
+export default function ResultsPage({ analysis, onReset, resetLabel = 'Analyze Another File', crumb = null }) {
   const [selection, setSelection] = useState(null)
 
   const predictionsByNodeId = useMemo(() => {
@@ -38,13 +39,13 @@ export default function ResultsPage({ analysis, onReset }) {
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: COLORS.accent, boxShadow: `0 0 10px ${COLORS.glowAccentStrong}` }} />
             <div>
               <div className="text-[11px] font-medium uppercase tracking-[0.08em]" style={{ color: COLORS.textMuted }}>
-                RefactorGraph
+                RefactorGraph{crumb ? ` · ${crumb}` : ''}
               </div>
               <h1 className="text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Analysis Results</h1>
             </div>
           </div>
           <Button variant="secondary" onClick={onReset} className="!py-1.5">
-            Analyze Another File
+            {resetLabel}
           </Button>
         </div>
       </header>
@@ -52,6 +53,12 @@ export default function ResultsPage({ analysis, onReset }) {
       <div className="animate-fade-in mx-auto max-w-6xl space-y-8 px-6 py-8">
         <AnalysisSummary summary={analysis.summary} />
         <DetectionSummary results={analysis} selected={selection} onSelect={handleSelect} />
+        <RuleSmells findings={analysis.rule_smells} />
+        <RuleSmells
+          findings={analysis.metric_findings}
+          title="Metric-confirmed Smells"
+          description="The model score is below its threshold, but the measured metrics meet the project's smell definition."
+        />
         <SmellDetailPanel selection={selection} />
         <CodeGraph graph={analysis.graph} predictionsByNodeId={predictionsByNodeId} focusSelection={selection} />
       </div>
