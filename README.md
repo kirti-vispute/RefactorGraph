@@ -1,10 +1,27 @@
 # RefactorGraph
 
-RefactorGraph analyzes Python source code and detects three classic code
-smells — **Long Method**, **Large/God Class**, and **Feature Envy** — by
-combining a class's/method's *structure* (via a code graph) with its
-*semantics* (via CodeBERT embeddings), and recommends a matching
-refactoring technique for each detected smell.
+RefactorGraph analyzes Python code — a single file, a whole GitHub
+repository (or ZIP), or a pull request — and detects code smells. Three
+are predicted by a model that combines a class's/method's *structure* (via
+a code graph) with its *semantics* (via frozen CodeBERT embeddings):
+**Long Method**, **Large/God Class** and **Feature Envy**. Two more,
+**Long Parameter List** and **Complex Method**, are measured by rules. Each
+finding comes with a recommended refactoring technique; RefactorGraph never
+edits your code.
+
+## Features
+
+- **Single file** — paste or upload one `.py` file; get smell predictions, an
+  interactive code graph and per-smell details.
+- **Whole repository** — GitHub `owner/repo` (any branch/tag/commit) or a ZIP:
+  verified syntax tree, import dependency graph, per-file smell analysis,
+  hotspots, and drill-down into any file.
+- **Pull requests** — which smells a PR *introduced* vs merely *touched*,
+  pre-merge checks (conflicts, failing CI, syntax errors), a PR assistant
+  (needs `ANTHROPIC_API_KEY`), optional PR comment and signed webhook.
+- **Metric cross-check** — every model flag is checked against the project's
+  own smell definition and marked confirmed / lower confidence; smells the
+  model missed but the metrics catch are listed separately.
 
 ## Why
 
@@ -76,12 +93,25 @@ attribution. PGExplainer was considered and deliberately not used (see
 
 ## Architecture
 
-- **Backend**: FastAPI (`backend/`) — loads the frozen model checkpoint
-  once at startup, exposes `/health` and `/analyze`.
-- **Frontend**: React + Tailwind CSS + Cytoscape.js (`frontend/`) —
-  submits source code, renders the returned code graph interactively,
-  and displays per-node smell predictions and refactoring
-  recommendations.
+- **Backend**: FastAPI (`backend/app/`) — loads the frozen model checkpoint
+  once at startup.
+
+  | Module | Role |
+  |---|---|
+  | `main.py` | HTTP API, request validation, background-job endpoints |
+  | `inference.py` | Frozen model: graph → CodeBERT → HeteroGAT → scores |
+  | `extra_smells.py` | Rule-based Long Parameter List / Complex Method |
+  | `smell_evidence.py` | Metric cross-check of the model flags |
+  | `repo_scan.py` | Safe in-memory ZIP scan, syntax tree, import resolution |
+  | `repo_analysis.py` | Per-file + repository analysis and integrity check |
+  | `github_client.py` | GitHub API client (fixed host, validated refs, webhook HMAC) |
+  | `pr_analysis.py` / `pr_agent.py` | PR smell diff, pre-merge checks, assistant |
+  | `repo_jobs.py` | In-memory job queue (one worker, 1 h TTL) |
+
+- **Frontend**: React + Tailwind CSS + Cytoscape.js (`frontend/`) — the three
+  modes above, an interactive code graph, and an explorer tree and
+  dependency graph for repositories. The API address comes from
+  `VITE_API_BASE_URL` (default `http://localhost:8000`).
 - **ML pipeline**: `ml/` (AST parsing, graph construction, model),
   `scripts/` (dataset build, training, hyperparameter search,
   evaluation, promotion — see individual script docstrings for the
@@ -147,6 +177,20 @@ excluded from GitHub. Repository commit IDs are recorded in
 `configs/repos.lock.yaml`. Historical scripts that depend on excluded
 artifacts require those artifacts separately. TEST remains closed;
 evaluation scripts are retained as an audit trail.
+
+### API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health`, `GET /config` | Liveness; which optional features are enabled (never returns secrets) |
+| `POST /analyze` | One file → predictions, graph, rule smells, metric cross-check |
+| `POST /repo/github`, `POST /repo/upload` | Start a repository job (JSON `{repo, ref}` or raw ZIP body) → `202` + job id |
+| `GET /repo/jobs/{id}`, `GET /repo/jobs/{id}/file?path=` | Poll a job; full analysis of one file from it |
+| `POST /pr/analyze`, `GET /pr/jobs/{id}` | Start / poll a pull-request analysis |
+| `POST /pr/jobs/{id}/assist`, `POST /assistant` | PR assistant (needs `ANTHROPIC_API_KEY`) |
+| `POST /webhooks/github` | Signed `pull_request` webhook (needs `GITHUB_WEBHOOK_SECRET`) |
+
+CORS is open (`*`) because this is a demo API without cookies or auth.
 
 ## Metric Cross-check of the Model Smells
 
@@ -240,6 +284,16 @@ The repo/PR/assistant endpoints are unauthenticated like the rest of the
 demo API; deploy behind your own access control before exposing a server
 that holds a `GITHUB_TOKEN` or `ANTHROPIC_API_KEY`.
 
+## Deployment
+
+`render.yaml` deploys the backend as a free-plan Render web service
+(Python 3.11.9, 512 MB RAM). That is why CodeBERT runs in bf16 by default and
+why repository analysis is capped (`REPO_MAX_DEFS`): on that tier large
+repositories are slow. For local or bigger hosts set `CODEBERT_DTYPE=float32`.
+Set secrets (`GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`) in
+the host's environment settings, never in the repository. Build the frontend
+with `npm run build` and set `VITE_API_BASE_URL` to the backend's URL.
+
 ## Testing
 
 ```bash
@@ -261,5 +315,15 @@ therefore not exercised against the live Anthropic API.
 - It does not integrate PyExamine as a component (its known false-positive
   pattern was used only as a reference while fixing this project's own
   metric code).
+- Long Parameter List and Complex Method are rule-based, not learned; a new
+  model-predicted smell would need labels and a retrain, which the frozen
+  checkpoint rules out.
+- The metric cross-check compares the model with the project's own rule-based
+  (silver) definitions; it does not measure agreement with human judgement.
+- Repository mode analyses Python only, within the size and definition caps
+  above; other languages and files over the limits are skipped and listed.
+- The PR assistant has not been exercised against the live Anthropic API
+  (tests use a fake client), and the webhook has only been tested with signed
+  sample payloads.
 - It does not use PGExplainer.
 - It does not run GNNExplainer as part of a live request.
