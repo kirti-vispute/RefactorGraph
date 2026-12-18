@@ -8,12 +8,13 @@ Two layers:
    markers and syntax errors in the changed Python files, failing CI check
    runs, code smells the PR introduces, and a few hygiene hints. Always runs.
 
-2. `run_agent()` - a bounded tool-use agent (Claude via the Messages API) that
+2. `run_agent()` - a bounded tool-use agent (an LLM via a free-tier OpenAI-compatible API, or Claude) that
    turns those findings, plus an optional pasted CI log / error / question,
    into a concrete diagnosis and fix. It only has READ-ONLY tools over the
    already-fetched PR data (diffs, file sources, smell findings, CI results);
-   it cannot push, comment, merge or call any other service. Enabled only when
-   ANTHROPIC_API_KEY is set; without it the preflight layer still works.
+   it cannot push, comment, merge or call any other service. Enabled when any
+   of GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY (all have free tiers)
+   or ANTHROPIC_API_KEY is set; without one the preflight layer still works.
 
 Everything that comes from the PR (title, body, diff, source, CI logs) and
 everything the user pastes is attacker-controllable text, so it is passed as
@@ -29,7 +30,17 @@ import os
 import re
 from typing import Dict, List, Optional
 
-AGENT_MODEL = os.environ.get("PR_AGENT_MODEL", "claude-opus-5-5")
+# Provider is picked from whichever API key is configured (first match wins,
+# or force one with PR_AGENT_PROVIDER). groq / gemini / openrouter all have a
+# free tier and speak the OpenAI-compatible chat API, so one code path serves
+# all three; anthropic uses the native Messages API.
+PROVIDERS = {
+    "anthropic": {"key": "ANTHROPIC_API_KEY", "model": "claude-opus-5-5", "base": None},
+    "groq": {"key": "GROQ_API_KEY", "model": "llama-3.3-70b-versatile", "base": "https://api.groq.com/openai/v1"},
+    "gemini": {"key": "GEMINI_API_KEY", "model": "gemini-2.5-flash", "base": "https://generativelanguage.googleapis.com/v1beta/openai"},
+    "openrouter": {"key": "OPENROUTER_API_KEY", "model": "meta-llama/llama-3.3-70b-instruct:free", "base": "https://openrouter.ai/api/v1"},
+}
+HTTP_TIMEOUT = 90.0
 MAX_TURNS = 8
 MAX_TOOL_CHARS = 12000
 MAX_USER_TEXT = 20000
@@ -39,8 +50,24 @@ _FAILED_CONCLUSIONS = {"failure", "timed_out", "cancelled", "action_required", "
 _CONFLICT_RE = re.compile(r"^(<{7}|={7}|>{7})( |$)", re.M)
 
 
+def provider() -> Optional[str]:
+    """Name of the configured LLM provider, or None."""
+    forced = os.environ.get("PR_AGENT_PROVIDER", "").strip().lower()
+    if forced in PROVIDERS:
+        return forced if os.environ.get(PROVIDERS[forced]["key"]) else None
+    for name, cfg in PROVIDERS.items():
+        if os.environ.get(cfg["key"]):
+            return name
+    return None
+
+
+def agent_model(name: Optional[str] = None) -> Optional[str]:
+    name = name or provider()
+    return os.environ.get("PR_AGENT_MODEL") or (PROVIDERS[name]["model"] if name else None)
+
+
 def agent_enabled() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return provider() is not None
 
 
 def _item(severity: str, category: str, title: str, detail: str, suggestion: str,
@@ -262,17 +289,94 @@ def _briefing(ctx: Optional[dict], preflight_items: List[dict], question: Option
     return "\n\n".join(parts)
 
 
+def _openai_tools() -> List[dict]:
+    return [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
+            for t in TOOLS]
+
+
+def _http_post(url: str, headers: dict, body: dict) -> dict:
+    import httpx  # already a server dependency
+    r = httpx.post(url, headers=headers, json=body, timeout=HTTP_TIMEOUT)
+    if r.status_code >= 400:
+        err = RuntimeError(f"HTTP {r.status_code}")
+        err.status_code = r.status_code  # type: ignore[attr-defined]
+        raise err
+    return r.json()
+
+
+def _run_openai_compatible(name: str, ctx: Optional[dict], preflight_items: List[dict], question: Optional[str],
+                           error_log: Optional[str], post=None) -> dict:
+    """Same bounded, read-only tool loop over an OpenAI-compatible chat API
+    (Groq / Gemini / OpenRouter free tiers). `post(url, headers, body)` is injectable."""
+    cfg, post = PROVIDERS[name], post or _http_post
+    model = agent_model(name)
+    url = cfg["base"].rstrip("/") + "/chat/completions"
+    headers = {"Authorization": f"Bearer {os.environ[cfg['key']]}", "Content-Type": "application/json"}
+    runner = _ToolRunner(ctx, preflight_items) if ctx else None
+    messages: List[dict] = [{"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": _briefing(ctx, preflight_items, question, error_log)}]
+    steps: List[dict] = []
+    usage = {"input_tokens": 0, "output_tokens": 0}
+    answer, text = "", ""
+    try:
+        for _turn in range(MAX_TURNS):
+            body = {"model": model, "messages": messages, "max_tokens": 4000, "temperature": 0.2}
+            if runner:
+                body["tools"] = _openai_tools()
+            resp = post(url, headers, body)
+            u = resp.get("usage") or {}
+            usage["input_tokens"] += u.get("prompt_tokens", 0) or 0
+            usage["output_tokens"] += u.get("completion_tokens", 0) or 0
+            choice = (resp.get("choices") or [{}])[0]
+            msg = choice.get("message") or {}
+            text = msg.get("content") or ""
+            calls = msg.get("tool_calls") or []
+            if not calls or runner is None:
+                answer = text
+                if choice.get("finish_reason") == "length":
+                    answer += "\n\n*(answer cut off: output limit reached)*"
+                break
+            messages.append({"role": "assistant", "content": text or None, "tool_calls": calls})
+            for call in calls:
+                fn = call.get("function") or {}
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                    out = runner.run(fn.get("name", ""), args if isinstance(args, dict) else {})
+                except Exception as e:  # noqa: BLE001 - a bad tool call goes back to the model
+                    args, out = {}, f"Tool error: {type(e).__name__}: {e}"
+                steps.append({"tool": fn.get("name"), "input": args})
+                messages.append({"role": "tool", "tool_call_id": call.get("id"), "content": out})
+        else:
+            answer = (text or "") + "\n\n*(stopped after the maximum number of tool steps)*"
+    except Exception as e:  # noqa: BLE001
+        status = getattr(e, "status_code", None)
+        msg = f"The AI request failed ({name})"
+        if status in (401, 403):
+            msg += f" - the server's {cfg['key']} was rejected"
+        elif status == 429:
+            msg += " - free-tier rate limit hit, try again shortly"
+        elif status == 400:
+            msg += f" - the provider rejected the request (model '{model}' may not support tools; set PR_AGENT_MODEL)"
+        return {"enabled": True, "answer": None, "steps": steps, "usage": usage, "message": f"{msg} [{type(e).__name__}]."}
+    return {"enabled": True, "answer": answer.strip() or None, "steps": steps, "usage": usage, "model": model, "provider": name}
+
+
 def run_agent(ctx: Optional[dict], preflight_items: List[dict], question: Optional[str] = None,
-              error_log: Optional[str] = None, client=None) -> dict:
+              error_log: Optional[str] = None, client=None, http_post=None) -> dict:
     """Run the bounded agent loop. `ctx` None = no PR loaded (log/question only,
-    no tools). `client` is injectable for tests."""
+    no tools). `client` (Anthropic) and `http_post` (OpenAI-compatible) are
+    injectable for tests."""
+    name = "anthropic" if client is not None else provider()
+    if name is None:
+        return {"enabled": False, "answer": None, "steps": [],
+                "message": "The AI assistant is off: set a free GROQ_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY "
+                           "(or ANTHROPIC_API_KEY) on the server to enable it. The automatic checks above work without it."}
+    if name != "anthropic":
+        return _run_openai_compatible(name, ctx, preflight_items, question, error_log, http_post)
     if client is None:
-        if not agent_enabled():
-            return {"enabled": False, "answer": None, "steps": [],
-                    "message": "The AI assistant is off: set ANTHROPIC_API_KEY on the server to enable it. "
-                               "The automatic checks above work without it."}
         import anthropic  # lazy: keeps the base server import light
         client = anthropic.Anthropic()
+    AGENT_MODEL = agent_model("anthropic")
 
     runner = _ToolRunner(ctx, preflight_items) if ctx else None
     messages: List[dict] = [{"role": "user", "content": _briefing(ctx, preflight_items, question, error_log)}]
@@ -318,9 +422,9 @@ def run_agent(ctx: Optional[dict], preflight_items: List[dict], question: Option
         msg = "The AI request failed"
         status = getattr(e, "status_code", None)
         if status in (401, 403):
-            msg += " (the server's ANTHROPIC_API_KEY was rejected)"
+            msg += " (the server's API key was rejected)"
         elif status == 429:
             msg += " (rate limited - try again shortly)"
         return {"enabled": True, "answer": None, "steps": steps, "usage": usage, "message": f"{msg} [{name}]."}
 
-    return {"enabled": True, "answer": answer.strip() or None, "steps": steps, "usage": usage, "model": AGENT_MODEL}
+    return {"enabled": True, "answer": answer.strip() or None, "steps": steps, "usage": usage, "model": AGENT_MODEL, "provider": "anthropic"}

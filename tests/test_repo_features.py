@@ -366,15 +366,86 @@ def test_agent_bounds_turns_and_handles_tool_errors_and_refusal():
 
 
 def test_agent_disabled_without_key_and_no_tools_without_pr(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for k in ("ANTHROPIC_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "PR_AGENT_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
     out = run_agent(_ctx(), [], question="x")
-    assert out["enabled"] is False and "ANTHROPIC_API_KEY" in out["message"]
+    assert out["enabled"] is False and "GROQ_API_KEY" in out["message"] and "ANTHROPIC_API_KEY" in out["message"]
 
     fake = SimpleNamespace(messages=_FakeMessages([_resp([SimpleNamespace(type="text", text="ok")], "end_turn")]))
     run_agent(None, [], question="what is this error", error_log="Traceback...", client=fake)
     assert "tools" not in fake.messages.calls[0]
     prompt = fake.messages.calls[0]["messages"][0]["content"]
     assert "untrusted" in prompt and "Traceback..." in prompt
+
+
+def _clear_keys(monkeypatch):
+    for k in ("ANTHROPIC_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "PR_AGENT_PROVIDER", "PR_AGENT_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def test_provider_detection_prefers_forced_then_first_key(monkeypatch):
+    from backend.app.pr_agent import agent_enabled, agent_model, provider
+    _clear_keys(monkeypatch)
+    assert provider() is None and not agent_enabled()
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    assert provider() == "groq" and agent_enabled() and agent_model() == "llama-3.3-70b-versatile"
+    monkeypatch.setenv("GEMINI_API_KEY", "m")
+    monkeypatch.setenv("PR_AGENT_PROVIDER", "gemini")
+    assert provider() == "gemini"
+    monkeypatch.setenv("PR_AGENT_PROVIDER", "openrouter")  # forced but no key -> off, never silently another
+    assert provider() is None
+    monkeypatch.setenv("PR_AGENT_PROVIDER", "gemini")
+    monkeypatch.setenv("PR_AGENT_MODEL", "custom-model")
+    assert agent_model() == "custom-model"
+
+
+def test_free_provider_tool_loop_runs_tools_on_pr_data(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("GROQ_API_KEY", "secret-key")
+    calls = []
+    script = [
+        {"choices": [{"message": {"content": None, "tool_calls": [{"id": "c1", "type": "function",
+          "function": {"name": "get_file_diff", "arguments": '{"path": "a.py"}'}}]}, "finish_reason": "tool_calls"}],
+         "usage": {"prompt_tokens": 10, "completion_tokens": 3}},
+        {"choices": [{"message": {"content": "Fix: rebase."}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 20, "completion_tokens": 4}},
+    ]
+
+    def post(url, headers, body):
+        calls.append((url, headers, body))
+        return script.pop(0)
+
+    out = run_agent(_ctx(), [], question="why?", http_post=post)
+    assert out["answer"] == "Fix: rebase." and out["provider"] == "groq" and out["usage"] == {"input_tokens": 30, "output_tokens": 7}
+    assert out["steps"] == [{"tool": "get_file_diff", "input": {"path": "a.py"}}]
+    url, headers, body = calls[0]
+    assert url == "https://api.groq.com/openai/v1/chat/completions" and headers["Authorization"] == "Bearer secret-key"
+    assert body["tools"][0]["function"]["name"] == "get_file_diff" and body["messages"][0]["role"] == "system"
+    tool_msg = calls[1][2]["messages"][-1]
+    assert tool_msg["role"] == "tool" and tool_msg["tool_call_id"] == "c1" and "+x" in tool_msg["content"]  # tool really ran
+    assert "secret-key" not in str(out)
+
+
+def test_free_provider_errors_are_reported_not_raised(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+
+    def limited(url, headers, body):
+        e = RuntimeError("HTTP 429")
+        e.status_code = 429
+        raise e
+
+    out = run_agent(None, [], question="x", http_post=limited)
+    assert out["enabled"] is True and out["answer"] is None and "rate limit" in out["message"]
+
+    def loop(url, headers, body):  # never stops calling a bad tool -> bounded
+        return {"choices": [{"message": {"content": "", "tool_calls": [{"id": "t", "function": {"name": "nope", "arguments": "not json"}}]}, "finish_reason": "tool_calls"}]}
+
+    out = run_agent(_ctx(), [], http_post=loop)
+    assert "maximum number of tool steps" in out["answer"]
+    # no PR loaded -> no tools offered
+    seen = {}
+    run_agent(None, [], question="e", error_log="Traceback", http_post=lambda u, h, b: seen.update(b) or {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]})
+    assert "tools" not in seen and "Traceback" in seen["messages"][1]["content"]
 
 
 def test_markdown_report_lists_new_smells_and_disclaims_scores():

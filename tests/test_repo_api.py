@@ -154,6 +154,71 @@ def test_repo_zip_end_to_end(client):
     assert client.get("/repo/jobs/nope").status_code == 404
 
 
+DUP = """
+def {name}(rows, cap):
+    out = []
+    total = 0
+    for row in rows:
+        if row is None:
+            continue
+        v = row.price * row.qty
+        if v > cap:
+            out.append(v)
+        total += v
+    if total > 100:
+        total = 100
+    return out, total
+"""
+
+
+def test_repo_unified_view_is_built_from_real_repository_data(client):
+    """One graph + one consolidated report for the whole repo; every number
+    must be derivable from the uploaded files (no mock data)."""
+    data = make_zip({
+        "app/__init__.py": "",
+        "app/a.py": "from app import b\n\ndef run():\n    return b.work()\n" + DUP.format(name="calc_a"),
+        "app/b.py": "import app.a\n\ndef work():\n    return app.a.run\n" + DUP.format(name="calc_b"),
+        "app/lonely.py": "x = 1\n",
+        "app/rules.py": RULE_SRC,
+    })
+    r = client.post("/repo/upload?name=unified.zip", content=data, headers={"Content-Type": "application/zip"})
+    job = wait_job(client, "repo", r.json()["job_id"])
+    assert job["status"] == "done", job
+    ov = job["result"]
+    g, rep, findings = ov["graph"], ov["report"], ov["findings"]
+
+    # ONE graph: exactly the analysed files, edges only between them, merged kinds
+    assert {n["id"] for n in g["nodes"]} == {"app/__init__.py", "app/a.py", "app/b.py", "app/lonely.py", "app/rules.py"}
+    ids = {n["id"] for n in g["nodes"]}
+    assert all(e["source"] in ids and e["target"] in ids for e in g["edges"])
+    ab = next(e for e in g["edges"] if (e["source"], e["target"]) == ("app/a.py", "app/b.py"))
+    assert set(ab["kinds"]) == {"import", "call"} and ab["call_names"][0]["name"] == "work"
+    nodes = {n["id"]: n for n in g["nodes"]}
+    assert "isolated" in nodes["app/lonely.py"]["roles"]
+    assert nodes["app/a.py"]["in_cycle"] and nodes["app/b.py"]["in_cycle"]
+
+    # cross-file findings were produced and are consistent with the graph
+    kinds = {f["kind"] for f in findings}
+    assert {"circular_dependency", "duplicated_logic", "long_parameter_list", "complex_method"} <= kinds
+    dup = next(f for f in findings if f["kind"] == "duplicated_logic")
+    assert {l["file"] for l in dup["locations"]} == {"app/a.py", "app/b.py"} and all(l["line_start"] for l in dup["locations"])
+    cyc = next(f for f in findings if f["kind"] == "circular_dependency")
+    assert set(cyc["files"]) == {"app/a.py", "app/b.py"}
+
+    # consolidated report adds up
+    t = rep["totals"]
+    assert t["findings"] == len(findings) == sum(t["by_severity"].values()) == sum(t["by_category"].values())
+    assert t["files_total"] == 5 and 0 < t["files_affected"] <= 5
+    assert {f["path"] for f in rep["affected_files"]} <= ids
+    assert sum(m["n_findings"] for m in rep["modules"]) >= t["findings"]  # a finding spanning modules counts in each
+    assert nodes["app/rules.py"]["n_findings"] == sum(1 for f in findings if "app/rules.py" in f["files"])
+    # file-level findings are still drill-down details with file + line + explanation
+    smell = next(f for f in findings if f["kind"] == "complex_method")
+    assert smell["locations"][0]["file"] == "app/rules.py" and smell["locations"][0]["line_start"] and smell["explanation"]
+    # old keys stay for compatibility
+    assert ov["import_edges"] and "top_findings" in ov and "hotspots" in ov
+
+
 def test_repo_upload_rejects_bad_input(client):
     r = client.post("/repo/upload", content=b"not a zip", headers={"Content-Type": "application/zip"})
     job = wait_job(client, "repo", r.json()["job_id"])

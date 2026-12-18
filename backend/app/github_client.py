@@ -109,7 +109,7 @@ class PRFile:
 
 class GitHubClient:
     def __init__(self, token: Optional[str] = None, transport: Optional[httpx.BaseTransport] = None,
-                 max_download_bytes: int = 40 * 1024 * 1024):
+                 max_download_bytes: int = 100 * 1024 * 1024):
         self.token = token if token is not None else (os.environ.get("GITHUB_TOKEN") or None)
         headers = {
             "Accept": "application/vnd.github+json",

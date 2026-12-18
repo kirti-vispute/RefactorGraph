@@ -64,7 +64,7 @@ function Chat({ jobId, config }) {
       </p>
       {off && (
         <p className="mb-3 rounded-md border px-3 py-2 text-xs" style={{ borderColor: `${COLORS.warning}55`, color: COLORS.warning, backgroundColor: `${COLORS.warning}12` }}>
-          The AI assistant is off on this server (no <code>ANTHROPIC_API_KEY</code>). The automatic checks above still work.
+          The AI assistant is off on this server (set a free <code>GROQ_API_KEY</code>, <code>GEMINI_API_KEY</code> or <code>OPENROUTER_API_KEY</code>). The automatic checks above still work.
         </p>
       )}
       <form onSubmit={ask} className="space-y-3">

@@ -106,3 +106,11 @@ export const EDGE_TYPE_COLORS = {
 }
 
 export const NOT_AVAILABLE = 'Not available from analysis.'
+
+// --- repository-level view ---------------------------------------------------
+export const SEVERITY_ORDER = ['high', 'medium', 'low']
+export const SEVERITY_COLORS = { high: '#FF6B6B', medium: '#F2C94C', low: '#5BA7FF' }
+export const CATEGORY_LABELS = { code_smell: 'Code smells', duplication: 'Duplicated logic', architecture: 'Architecture' }
+export const EDGE_KIND_LABELS = { import: 'imports', call: 'calls', inherit: 'inherits' }
+export const EDGE_KIND_COLORS = { import: '#5A6372', call: '#7C8CFF', inherit: '#B48CFF' }
+export const ROLE_LABELS = { hub: 'Hub', entry: 'Entry point', leaf: 'Leaf', isolated: 'Isolated' }

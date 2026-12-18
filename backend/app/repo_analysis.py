@@ -14,6 +14,9 @@ import os
 from typing import Callable, Dict, List, Optional
 
 from . import smell_evidence
+from .repo_clones import find_clones
+from .repo_graph import build_repo_graph
+from .repo_report import MAX_FINDINGS, build_findings, build_report
 from .extra_smells import RULE_SMELL_LABELS, SMELL_COMPLEX_METHOD, SMELL_LONG_PARAMETER_LIST, detect_rule_smells
 from .repo_scan import (
     RepoFile, ScanResult, build_dir_tree, count_defs, count_defs_flat, file_def_tree, resolve_imports,
@@ -28,7 +31,7 @@ ALL_SMELLS = MODEL_SMELLS + (SMELL_LONG_PARAMETER_LIST, SMELL_COMPLEX_METHOD)
 EMBED_CHUNK = 32
 # Model cost scales with the number of classes/defs (every one is embedded by
 # CodeBERT on CPU), not with file size, so repo runs are budgeted by that.
-MAX_DEFS = int(os.environ.get("REPO_MAX_DEFS", "600"))
+MAX_DEFS = int(os.environ.get("REPO_MAX_DEFS", "1800"))
 
 Progress = Callable[[int, int, str], None]
 
@@ -87,6 +90,7 @@ def flagged_items(result: dict) -> List[dict]:
             "name": f["name"], "node_type": f["node_type"], "node_id": f["node_id"],
             "class_name": f["class_name"], "line_start": f["line_start"], "line_end": f["line_end"],
             "score": None, "detail": f["explanation"], "refactoring": f["refactoring"],
+            "evidence": [{"label": f["metric"], "value": f["value"], "op": ">", "threshold": f["threshold"], "met": True}],
         })
     return items
 
@@ -216,6 +220,27 @@ def analyze_repo(bundle, scan: ScanResult, meta: dict, progress: Optional[Progre
     checked = [e for e in entries if e["integrity"]["checked"]]
     mismatched = [e["path"] for e in checked if not e["integrity"]["ok"]]
 
+    # ---- repository-level view: one graph, cross-file smells, one consolidated report
+    ok_files = [rf for rf in files if rf.path in ok_paths]
+    if progress:
+        progress(len(files), len(files), "building repository graph")
+    graph = build_repo_graph(ok_files, {e["path"]: e for e in entries})
+    clones = find_clones(ok_files)
+    findings = build_findings(all_flagged, clones, graph["arch_smells"])
+    report = build_report(findings, graph, len(ok_paths), totals["loc"])
+    per_file: Dict[str, Dict[str, int]] = {}
+    for f in findings:
+        for p in f["files"]:
+            c = per_file.setdefault(p, {"n": 0, "high": 0, "medium": 0, "low": 0})
+            c["n"] += 1
+            c[f["severity"]] += 1
+    for node in graph["nodes"]:
+        c = per_file.get(node["id"], {"n": 0, "high": 0, "medium": 0, "low": 0})
+        node["n_findings"] = c["n"]
+        node["severity"] = {s: c[s] for s in ("high", "medium", "low")}
+        node["max_severity"] = "high" if c["high"] else "medium" if c["medium"] else "low" if c["low"] else None
+    graph_out = {k: v for k, v in graph.items() if k != "arch_smells"}
+
     all_flagged.sort(key=lambda f: (f["detector"] != "model", -(f["score"] or 0), f["file"], f["line_start"] or 0))
     hotspots = sorted(
         (e for e in entries if e.get("n_flagged")), key=lambda e: (-e["n_flagged"], e["path"])
@@ -247,6 +272,11 @@ def analyze_repo(bundle, scan: ScanResult, meta: dict, progress: Optional[Progre
         "import_edges": edges,
         "external_imports": external[:60],
         "skipped": scan.skipped[:200],
+        "graph": graph_out,
+        "report": report,
+        "findings": findings[:MAX_FINDINGS],
+        "findings_truncated": len(findings) > MAX_FINDINGS,
+        "n_clone_groups": len(clones),
         "top_findings": all_flagged[:40],
         "hotspots": [{"path": e["path"], "n_flagged": e["n_flagged"], "smells": e["smells"]} for e in hotspots],
     }

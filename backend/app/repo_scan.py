@@ -34,11 +34,11 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Limits:
-    max_zip_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_ZIP_MB", 40) * 1024 * 1024)
+    max_zip_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_ZIP_MB", 100) * 1024 * 1024)
     max_entries: int = field(default_factory=lambda: _env_int("REPO_MAX_ENTRIES", 30000))
-    max_file_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_FILE_KB", 400) * 1024)
-    max_total_py_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_TOTAL_PY_MB", 25) * 1024 * 1024)
-    max_files: int = field(default_factory=lambda: _env_int("REPO_MAX_FILES", 120))
+    max_file_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_FILE_KB", 1000) * 1024)
+    max_total_py_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_TOTAL_PY_MB", 60) * 1024 * 1024)
+    max_files: int = field(default_factory=lambda: _env_int("REPO_MAX_FILES", 400))
 
 
 SKIP_DIRS = {
@@ -301,6 +301,24 @@ def _resolve_dotted(dotted: str, index: Dict[str, str]) -> Optional[str]:
     return None
 
 
+def _weak_import_nodes(tree: ast.AST) -> set:
+    """ids of every node that sits under `if TYPE_CHECKING:` or inside a function body.
+    Imports there are "weak": type-hint-only, or deferred until call time (the usual
+    way to break an import-time cycle), so they are not import-time dependencies."""
+    out: set = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for stmt in node.body:
+                out.update(id(n) for n in ast.walk(stmt))
+        elif isinstance(node, ast.If):
+            t = node.test
+            name = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
+            if name == "TYPE_CHECKING":
+                for stmt in node.body:
+                    out.update(id(n) for n in ast.walk(stmt))
+    return out
+
+
 def resolve_imports(files: List[RepoFile]) -> Tuple[List[dict], List[dict]]:
     """Return (internal_edges, external_imports) for the whole repo.
 
@@ -311,10 +329,12 @@ def resolve_imports(files: List[RepoFile]) -> Tuple[List[dict], List[dict]]:
     edges: Dict[Tuple[str, str], dict] = {}
     external: Dict[str, int] = {}
 
-    def add_edge(src: str, dst: str, name: str, lineno: int):
+    def add_edge(src: str, dst: str, name: str, lineno: int, weak: bool = False):
         if src == dst:
             return
-        e = edges.setdefault((src, dst), {"source": src, "target": dst, "names": [], "lineno": lineno})
+        e = edges.setdefault((src, dst), {"source": src, "target": dst, "names": [], "lineno": lineno, "weak": True})
+        # weak = every import of this module is type-hint-only or deferred into a function body
+        e["weak"] = e["weak"] and weak
         if name and name not in e["names"]:
             e["names"].append(name)
         e["lineno"] = min(e["lineno"], lineno)
@@ -331,12 +351,14 @@ def resolve_imports(files: List[RepoFile]) -> Tuple[List[dict], List[dict]]:
         cur_parts = module_name_for(f.path).split(".") if module_name_for(f.path) else []
         pkg_parts = cur_parts if is_pkg_init else cur_parts[:-1]
 
+        tc_nodes = _weak_import_nodes(tree)
         for node in ast.walk(tree):
+            to = id(node) in tc_nodes
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     hit = _resolve_dotted(alias.name, index)
                     if hit:
-                        add_edge(f.path, hit, alias.name, node.lineno)
+                        add_edge(f.path, hit, alias.name, node.lineno, to)
                     else:
                         add_external(alias.name.split(".")[0])
             elif isinstance(node, ast.ImportFrom):
@@ -353,19 +375,19 @@ def resolve_imports(files: List[RepoFile]) -> Tuple[List[dict], List[dict]]:
                     for alias in node.names:
                         hit = index.get(alias.name)
                         if hit:
-                            add_edge(f.path, hit, alias.name, node.lineno)
+                            add_edge(f.path, hit, alias.name, node.lineno, to)
                     continue
                 resolved_any = False
                 for alias in node.names:
                     # `from pkg import submodule` targets the submodule file
                     sub = index.get(f"{base_name}.{alias.name}")
                     if sub:
-                        add_edge(f.path, sub, alias.name, node.lineno)
+                        add_edge(f.path, sub, alias.name, node.lineno, to)
                         resolved_any = True
                 if not resolved_any:
                     hit = _resolve_dotted(base_name, index)
                     if hit:
-                        add_edge(f.path, hit, ", ".join(a.name for a in node.names)[:80], node.lineno)
+                        add_edge(f.path, hit, ", ".join(a.name for a in node.names)[:80], node.lineno, to)
                     elif not node.level:
                         add_external(base_name.split(".")[0])
 

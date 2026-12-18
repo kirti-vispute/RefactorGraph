@@ -90,7 +90,7 @@ export default function RepoInputPage({ onGithub, onZip, busy, job, error, limit
             <Upload size={16} style={{ color: COLORS.accent }} /> Upload a ZIP
           </h2>
           <p className="mb-4 text-xs" style={{ color: COLORS.textMuted }}>
-            Nothing is extracted to disk. Up to {limits?.max_zip_mb ?? 40} MB and {limits?.max_files ?? 120} Python files per run;
+            Nothing is extracted to disk. Up to {limits?.max_zip_mb ?? 100} MB and {limits?.max_files ?? 400} Python files per run;
             virtualenvs, node_modules and build folders are skipped.
           </p>
           <button

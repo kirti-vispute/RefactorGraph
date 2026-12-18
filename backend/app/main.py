@@ -7,6 +7,7 @@ Serving only -- the model, thresholds and checkpoints are the frozen ones.
 Optional server-side secrets (all read from the environment, never returned):
   GITHUB_TOKEN          raises GitHub rate limits, enables private repos and PR comments
   GITHUB_WEBHOOK_SECRET enables POST /webhooks/github (signature required)
+  GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY (free tiers) or
   ANTHROPIC_API_KEY     enables the AI PR assistant
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import github_client as gh
 from .inference import ModelBundle
-from .pr_agent import agent_enabled, preflight, run_agent
+from .pr_agent import agent_enabled, preflight, provider, run_agent
 from .repo_analysis import analyze_source_full
 from .repo_jobs import Job, JobStore, QueueFull, run_pr_job, run_repo_job
 from .repo_scan import Limits
@@ -87,6 +88,7 @@ def config():
     return {
         "github_token": bool(os.environ.get("GITHUB_TOKEN")),
         "ai_assistant": agent_enabled(),
+        "ai_provider": provider(),
         "webhook": bool(os.environ.get("GITHUB_WEBHOOK_SECRET")),
         "pr_comments": _ui_comments_allowed(),
         "limits": {"max_zip_mb": lim.max_zip_bytes // (1024 * 1024), "max_files": lim.max_files,

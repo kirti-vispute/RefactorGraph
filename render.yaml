@@ -9,4 +9,15 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      # 512 MB free tier: keep repository limits small. Raise on a bigger plan.
+      - key: REPO_MAX_ZIP_MB
+        value: "40"
+      - key: REPO_MAX_FILES
+        value: "120"
+      - key: REPO_MAX_FILE_KB
+        value: "400"
+      - key: REPO_MAX_TOTAL_PY_MB
+        value: "25"
+      - key: REPO_MAX_DEFS
+        value: "600"
     healthCheckPath: /health

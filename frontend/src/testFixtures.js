@@ -90,4 +90,35 @@ export const MOCK_REPO_OVERVIEW = {
     { smell: 'long_parameter_list', label: 'Long Parameter List', detector: 'rule', name: 'many', file: 'pkg/core.py', line_start: 31, line_end: 33, score: null, detail: '7 parameters (limit 5)' },
   ],
   hotspots: [{ path: 'pkg/core.py', n_flagged: 2, smells: { long_method: 1 } }],
+  graph: {
+    nodes: [
+      { id: 'pkg/core.py', label: 'core.py', module: 'pkg', is_test: false, loc: 40, n_flagged: 2, fan_in: 0, fan_out: 1, calls_in: 0, calls_out: 2, instability: 1, in_cycle: false, cycle_id: null, roles: ['entry'], hotspot_score: 5, n_findings: 3, severity: { high: 2, medium: 0, low: 1 }, max_severity: 'high' },
+      { id: 'pkg/util.py', label: 'util.py', module: 'pkg', is_test: false, loc: 10, n_flagged: 0, fan_in: 1, fan_out: 0, calls_in: 2, calls_out: 0, instability: 0, in_cycle: false, cycle_id: null, roles: ['leaf'], hotspot_score: 1, n_findings: 1, severity: { high: 0, medium: 1, low: 0 }, max_severity: 'medium' },
+    ],
+    edges: [{ source: 'pkg/core.py', target: 'pkg/util.py', kinds: ['import', 'call'], import_names: ['helper'], calls: 2, call_names: [{ name: 'helper', count: 2 }], inherits: [], weak: false, weight: 3 }],
+    modules: [{ module: 'pkg', n_files: 2, loc: 50, n_flagged: 2, internal_edges: 1, out_edges: 0, in_edges: 0, depends_on: [], cohesion: 1 }],
+    summary: {
+      n_nodes: 2, n_edges: 1, n_import_edges: 1, n_call_edges: 1, n_inherit_edges: 0, n_weak_edges: 0, n_calls_resolved: 2, n_isolated: 0, n_cycles: 0, n_files_in_cycles: 0, n_hubs: 0,
+      most_depended_on: [{ id: 'pkg/util.py', fan_in: 1 }], most_dependent: [{ id: 'pkg/core.py', fan_out: 1 }],
+      hotspots: [{ id: 'pkg/core.py', score: 5, fan_in: 0, fan_out: 1, n_flagged: 2, in_cycle: false }],
+      thresholds: { coupling_fan_out: 10, hub_fan_in: 8, hub_fan_out: 8 }, limits: 'Detected: imports, calls to imported functions/classes, class inheritance.',
+    },
+  },
+  findings: [
+    { id: 0, category: 'code_smell', kind: 'long_method', label: 'Long Method', detector: 'model', severity: 'high', title: 'Engine.run', explanation: 'loc=26', refactoring: 'Extract Method', locations: [{ file: 'pkg/core.py', line_start: 4, line_end: 29, name: 'Engine.run' }], files: ['pkg/core.py'], modules: ['pkg'], score: 0.93, verdict: 'confirmed', evidence: [{ label: 'Statements', value: 21, op: '>=', threshold: 15, met: true }] },
+    { id: 1, category: 'duplication', kind: 'duplicated_logic', label: 'Duplicated Logic', detector: 'ast-clone', severity: 'medium', title: '2 copies of helper', explanation: '2 structurally identical definitions across 2 file(s)', refactoring: 'Extract the shared logic into one function', locations: [{ file: 'pkg/core.py', line_start: 10, line_end: 20, name: 'helper' }, { file: 'pkg/util.py', line_start: 1, line_end: 9, name: 'helper' }], files: ['pkg/core.py', 'pkg/util.py'], modules: ['pkg'], score: 1, verdict: null, evidence: [] },
+    { id: 2, category: 'code_smell', kind: 'long_parameter_list', label: 'Long Parameter List', detector: 'rule', severity: 'low', title: 'many', explanation: '7 parameters (limit 5)', refactoring: 'Introduce Parameter Object', locations: [{ file: 'pkg/core.py', line_start: 31, line_end: 33, name: 'many' }], files: ['pkg/core.py'], modules: ['pkg'], score: null, verdict: null, evidence: [{ label: 'parameters', value: 7, op: '>', threshold: 5, met: true }] },
+  ],
+  findings_truncated: false,
+  report: {
+    totals: {
+      findings: 3, by_severity: { high: 1, medium: 1, low: 1 }, by_category: { code_smell: 2, duplication: 1, architecture: 0 },
+      severity_by_category: { code_smell: { high: 1, medium: 0, low: 1 }, duplication: { high: 0, medium: 1, low: 0 }, architecture: { high: 0, medium: 0, low: 0 } },
+      files_total: 2, files_affected: 2, modules_total: 1, modules_affected: 1, findings_per_kloc: 60,
+    },
+    by_kind: [{ kind: 'long_method', label: 'Long Method', category: 'code_smell', count: 1, high: 1, medium: 0, low: 0 }, { kind: 'duplicated_logic', label: 'Duplicated Logic', category: 'duplication', count: 1, high: 0, medium: 1, low: 0 }],
+    affected_files: [{ path: 'pkg/core.py', module: 'pkg', total: 3, high: 1, medium: 1, low: 1 }, { path: 'pkg/util.py', module: 'pkg', total: 1, high: 0, medium: 1, low: 0 }],
+    modules: [{ module: 'pkg', n_files: 2, loc: 50, n_flagged: 2, internal_edges: 1, out_edges: 0, in_edges: 0, depends_on: [], cohesion: 1, n_findings: 3, high: 1, medium: 1, low: 1, density: 60 }],
+    severity_method: 'Heuristic: model smells by score and metric agreement.',
+  },
 }

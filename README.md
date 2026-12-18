@@ -18,7 +18,7 @@ edits your code.
   hotspots, and drill-down into any file.
 - **Pull requests** — which smells a PR *introduced* vs merely *touched*,
   pre-merge checks (conflicts, failing CI, syntax errors), a PR assistant
-  (needs `ANTHROPIC_API_KEY`), optional PR comment and signed webhook.
+  (needs one LLM key — free tiers work: Groq, Gemini or OpenRouter), optional PR comment and signed webhook.
 - **Metric cross-check** — every model flag is checked against the project's
   own smell definition and marked confirmed / lower confidence; smells the
   model missed but the metrics catch are listed separately.
@@ -187,7 +187,7 @@ evaluation scripts are retained as an audit trail.
 | `POST /repo/github`, `POST /repo/upload` | Start a repository job (JSON `{repo, ref}` or raw ZIP body) → `202` + job id |
 | `GET /repo/jobs/{id}`, `GET /repo/jobs/{id}/file?path=` | Poll a job; full analysis of one file from it |
 | `POST /pr/analyze`, `GET /pr/jobs/{id}` | Start / poll a pull-request analysis |
-| `POST /pr/jobs/{id}/assist`, `POST /assistant` | PR assistant (needs `ANTHROPIC_API_KEY`) |
+| `POST /pr/jobs/{id}/assist`, `POST /assistant` | PR assistant (needs an LLM key, see Configuration) |
 | `POST /webhooks/github` | Signed `pull_request` webhook (needs `GITHUB_WEBHOOK_SECRET`) |
 
 CORS is open (`*`) because this is a demo API without cookies or auth.
@@ -275,22 +275,24 @@ browser):
 | `GITHUB_TOKEN` | Higher GitHub rate limit, private repos, PR comments. Needs read access to contents/PRs/checks, and write access to issues/PRs only for comments. |
 | `GITHUB_WEBHOOK_SECRET` | Enables `/webhooks/github`. |
 | `ALLOW_UI_PR_COMMENTS=1` | Lets the UI's "post as a PR comment" checkbox work (needs `GITHUB_TOKEN`). Off by default because the endpoint is unauthenticated: anyone reaching it could otherwise post comments with your token. The signed webhook is unaffected. |
-| `ANTHROPIC_API_KEY` | Enables the PR assistant (`PR_AGENT_MODEL`, default `claude-opus-5-5`). Without it everything else works. |
-| `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 40 / 120 / 400 / 25). |
-| `REPO_MAX_DEFS` | Budget of classes+functions embedded per repo run (default 600). |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Enable the PR assistant on a **free tier** (create the key yourself at console.groq.com, aistudio.google.com or openrouter.ai). Defaults: `llama-3.3-70b-versatile`, `gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct:free`. |
+| `ANTHROPIC_API_KEY` | Enables the PR assistant with Claude (default `claude-opus-5-5`). |
+| `PR_AGENT_PROVIDER`, `PR_AGENT_MODEL` | Force a provider (`groq`, `gemini`, `openrouter`, `anthropic`) / override its model. With several keys set, the first in that order is used. Without any key everything else still works. |
+| `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 100 / 400 / 1000 / 60). |
+| `REPO_MAX_DEFS` | Budget of classes+functions embedded per repo run (default 1800; roughly 1 min per 200 classes/functions on a CPU). |
 | `CODEBERT_DTYPE=float32` | Run CodeBERT in fp32 instead of bf16: ~10x faster on CPUs without native bf16 (measured 1.4 s vs 15 s for the same file locally) for ~250 MB more RAM. Default stays bf16 (fits the 512 MB free tier), which makes big repos slow there. |
 
 The repo/PR/assistant endpoints are unauthenticated like the rest of the
 demo API; deploy behind your own access control before exposing a server
-that holds a `GITHUB_TOKEN` or `ANTHROPIC_API_KEY`.
+that holds a `GITHUB_TOKEN` or an LLM API key.
 
 ## Deployment
 
 `render.yaml` deploys the backend as a free-plan Render web service
 (Python 3.11.9, 512 MB RAM). That is why CodeBERT runs in bf16 by default and
-why repository analysis is capped (`REPO_MAX_DEFS`): on that tier large
-repositories are slow. For local or bigger hosts set `CODEBERT_DTYPE=float32`.
-Set secrets (`GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`) in
+why `render.yaml` pins small repository limits (the code defaults are larger:
+see the `REPO_MAX_*` variables): on that tier large repositories are slow. For local or bigger hosts set `CODEBERT_DTYPE=float32`.
+Set secrets (`GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET`, and your LLM key) in
 the host's environment settings, never in the repository. Build the frontend
 with `npm run build` and set `VITE_API_BASE_URL` to the backend's URL.
 
