@@ -1,39 +1,139 @@
+<div align="center">
+
 # RefactorGraph
 
-RefactorGraph analyzes Python code — a single file, a whole GitHub
-repository (or ZIP), or a pull request — and detects code smells. Three
-are predicted by a model that combines a class's/method's *structure* (via
-a code graph) with its *semantics* (via frozen CodeBERT embeddings):
-**Long Method**, **Large/God Class** and **Feature Envy**. Two more,
-**Long Parameter List** and **Complex Method**, are measured by rules. Each
-finding comes with a recommended refactoring technique; RefactorGraph never
-edits your code.
+**Find what to refactor, and how.**
 
-## Features
+A Python code-smell detector that reads your code as a graph. Paste a file,
+point it at a GitHub repository, or review a pull request, and it flags the
+smells that hurt and names the refactoring for each.
 
-- **Single file** — paste or upload one `.py` file; get smell predictions, an
+![RefactorGraph home page](docs/screenshots/home.png)
+
+</div>
+
+## Contents
+
+- [What It Does](#what-it-does)
+- [Screenshots](#screenshots)
+- [Quick Start](#quick-start)
+- [Target Smells](#target-smells)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Results](#results)
+- [Running It](#running-it) and [API](#api)
+- [Metric Cross-check of the Model Smells](#metric-cross-check-of-the-model-smells)
+- [Repositories, Pull Requests and the PR Assistant](#repositories-pull-requests-and-the-pr-assistant)
+- [Design and Frontend Notes](#design-and-frontend-notes)
+- [Deployment](#deployment) and [Testing](#testing)
+- [What This Project Does Not Do](#what-this-project-does-not-do)
+
+## What It Does
+
+RefactorGraph analyzes Python code (a single file, a whole GitHub repository
+or ZIP, or a pull request) and detects code smells. Three are predicted by a
+model that combines a class's/method's *structure* (via a code graph) with its
+*semantics* (via frozen CodeBERT embeddings): **Long Method**, **Large/God
+Class** and **Feature Envy**. Two more, **Long Parameter List** and
+**Complex Method**, are measured by rules. Each finding comes with a
+recommended refactoring technique; RefactorGraph never edits your code.
+
+- **Single file**: paste or upload one `.py` file; get smell predictions, an
   interactive code graph and per-smell details.
-- **Whole repository** — GitHub `owner/repo` (any branch/tag/commit) or a ZIP:
+- **Whole repository**: GitHub `owner/repo` (any branch/tag/commit) or a ZIP:
   verified syntax tree, import dependency graph, per-file smell analysis,
   hotspots, and drill-down into any file.
-- **Pull requests** — which smells a PR *introduced* vs merely *touched*,
+- **Pull requests**: which smells a PR *introduced* vs merely *touched*,
   pre-merge checks (conflicts, failing CI, syntax errors), a PR assistant
-  (needs one LLM key — free tiers work: Groq, Gemini or OpenRouter), optional PR comment and signed webhook.
-- **Light, responsive UI** — a paper-white interface with one olive accent, a dark
-  code editor, a "Try a sample" button and a headline summary of every result
-  (see [The Interface](#the-interface)).
-- **2D / 3D graphs** — both the code graph and the repository graph have a 2D/3D
-  toggle; 3D is an orbitable view of the same data (three.js, loaded on demand).
-- **Metric cross-check** — every model flag is checked against the project's
+  (needs one LLM key; free tiers work: Groq, Gemini or OpenRouter), optional
+  PR comment and signed webhook.
+- **2D / 3D graphs**: both the code graph and the repository graph have a
+  2D/3D toggle; 3D is an orbitable view of the same data (three.js, loaded on
+  demand).
+- **Metric cross-check**: every model flag is checked against the project's
   own smell definition and marked confirmed / lower confidence; smells the
   model missed but the metrics catch are listed separately.
+- **Light, responsive UI**: a paper-white interface with one olive accent, a
+  dark code editor, a "Try a sample" button and a headline summary of every
+  result.
+
+## Screenshots
+
+All screenshots are real output from the running app (the repository shots
+analyze [`pallets/itsdangerous`](https://github.com/pallets/itsdangerous)).
+
+### Single file
+
+Paste Python or upload a file. "Try a sample" loads a snippet with a Feature
+Envy method and two long parameter lists.
+
+| Results | Code structure graph (2D) |
+|---|---|
+| ![Single-file results](docs/screenshots/results.png) | ![2D code graph](docs/screenshots/graph-2d.png) |
+
+The same graph in 3D: drag to orbit, scroll to zoom, click a node to inspect
+it. A red ring marks a detected smell.
+
+![3D code graph](docs/screenshots/graph-3d.png)
+
+### Repository
+
+Enter `owner/repo`, a GitHub URL or a ZIP. Archives up to 1 GB are accepted
+by default.
+
+![Repository input](docs/screenshots/repo-input.png)
+
+The overview summarizes findings by severity and type, how much of the
+repository is affected, and the hotspot files.
+
+![Repository overview](docs/screenshots/repo-overview.png)
+
+The dependency graph shows file-level imports, calls and inheritance, coloured
+by each file's worst finding.
+
+![Repository dependency graph](docs/screenshots/repo-graph.png)
+
+### Pull request
+
+Paste a PR URL (or `owner/repo#12`). The assistant tab needs one LLM key; the
+automatic checks work without it.
+
+![Pull request review](docs/screenshots/pull-request.png)
+
+### Mobile
+
+<img src="docs/screenshots/mobile.png" alt="Mobile layout" width="260">
+
+## Quick Start
+
+Python 3.11+ and Node.js 20.19+ (or 22.12+). From the repository root:
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn backend.app.main:app --port 8000
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. The first backend start downloads
+`microsoft/codebert-base` from Hugging Face. See [Running It](#running-it) for
+details and [Deployment](#deployment) for hosting.
 
 ## Why
 
 Code that works correctly can still be hard to maintain, extend, or
 understand. Long methods, bloated classes, and misplaced logic (a method
 that leans more on another class's data than its own) are well-known
-signs of this. RefactorGraph detects these three patterns automatically
+signs of this. RefactorGraph detects these patterns automatically
 and points at the standard refactoring technique for each.
 
 ## Target Smells
@@ -291,7 +391,7 @@ The repo/PR/assistant endpoints are unauthenticated like the rest of the
 demo API; deploy behind your own access control before exposing a server
 that holds a `GITHUB_TOKEN` or an LLM API key.
 
-## The Interface
+## Design and Frontend Notes
 
 React 19 + Tailwind 4 + Vite. Three modes share one top bar: **Single file**,
 **Repository** and **Pull request**.
