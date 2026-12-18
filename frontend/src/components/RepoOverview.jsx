@@ -89,7 +89,7 @@ export default function RepoOverview({ overview, onSelectFile, onModule, onSeeFi
         </ul>
         {kindsTotal && (
           <p className="mt-3 text-[11px]" style={{ color: COLORS.textMuted }}>
-            Of {overview.summary.n_model_detected} model flags, {overview.summary.n_model_confirmed ?? 0} are confirmed by metrics and {overview.summary.n_model_unconfirmed ?? 0} are lower confidence.
+            Of {overview.summary.n_model_detected} model flags, {overview.summary.n_model_confirmed ?? 0} are confirmed by metrics and {overview.summary.n_model_unconfirmed ?? 0} are lower confidence.{' '}
             {report.severity_method}
           </p>
         )}

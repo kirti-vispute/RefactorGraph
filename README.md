@@ -19,6 +19,11 @@ edits your code.
 - **Pull requests** — which smells a PR *introduced* vs merely *touched*,
   pre-merge checks (conflicts, failing CI, syntax errors), a PR assistant
   (needs one LLM key — free tiers work: Groq, Gemini or OpenRouter), optional PR comment and signed webhook.
+- **Light, responsive UI** — a paper-white interface with one olive accent, a dark
+  code editor, a "Try a sample" button and a headline summary of every result
+  (see [The Interface](#the-interface)).
+- **2D / 3D graphs** — both the code graph and the repository graph have a 2D/3D
+  toggle; 3D is an orbitable view of the same data (three.js, loaded on demand).
 - **Metric cross-check** — every model flag is checked against the project's
   own smell definition and marked confirmed / lower confidence; smells the
   model missed but the metrics catch are listed separately.
@@ -147,7 +152,7 @@ methodology and deployment status are recorded in
 
 ## Running It
 
-Tested with Python 3.13 and Node.js 24. Vite requires Node.js 20.19+
+Tested with Python 3.11 and 3.13 and Node.js 24. Vite requires Node.js 20.19+
 (20.x) or 22.12+. Run the following from the repository root in one terminal:
 
 ```bash
@@ -278,13 +283,33 @@ browser):
 | `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Enable the PR assistant on a **free tier** (create the key yourself at console.groq.com, aistudio.google.com or openrouter.ai). Defaults: `llama-3.3-70b-versatile`, `gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct:free`. |
 | `ANTHROPIC_API_KEY` | Enables the PR assistant with Claude (default `claude-opus-5-5`). |
 | `PR_AGENT_PROVIDER`, `PR_AGENT_MODEL` | Force a provider (`groq`, `gemini`, `openrouter`, `anthropic`) / override its model. With several keys set, the first in that order is used. Without any key everything else still works. |
-| `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 100 / 400 / 1000 / 60). |
+| `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 1024 / 400 / 1000 / 60). `REPO_MAX_ENTRIES` (default 100000) caps files inside the archive. |
 | `REPO_MAX_DEFS` | Budget of classes+functions embedded per repo run (default 1800; roughly 1 min per 200 classes/functions on a CPU). |
 | `CODEBERT_DTYPE=float32` | Run CodeBERT in fp32 instead of bf16: ~10x faster on CPUs without native bf16 (measured 1.4 s vs 15 s for the same file locally) for ~250 MB more RAM. Default stays bf16 (fits the 512 MB free tier), which makes big repos slow there. |
 
 The repo/PR/assistant endpoints are unauthenticated like the rest of the
 demo API; deploy behind your own access control before exposing a server
 that holds a `GITHUB_TOKEN` or an LLM API key.
+
+## The Interface
+
+React 19 + Tailwind 4 + Vite. Three modes share one top bar: **Single file**,
+**Repository** and **Pull request**.
+
+- **Look.** Light paper ground (`#F6F4EE`), white panels, ink text. Colour roles:
+  primary olive `#4F7A0A`, secondary deep teal `#0F6B78`, tertiary terracotta
+  `#B5532F`. Type: Instrument Serif for headlines, Geist for UI, JetBrains Mono
+  for code. Tokens live in `frontend/src/constants.js` and `frontend/src/index.css`;
+  the rules are written up in [docs/brand-guidelines.md](docs/brand-guidelines.md).
+- **Graphs.** The code graph and the repository graph both have a **2D / 3D**
+  toggle. 2D is Cytoscape (fcose layout; rounded squares for code units, circles
+  for members, hover fades everything but the neighbourhood). 3D uses
+  `3d-force-graph` / three.js, loaded only when you press 3D; drag to orbit,
+  scroll to zoom, click a node to inspect it. The input page also shows a small
+  decorative 3D graph (still frame under reduced motion; nothing if WebGL is off).
+- **Limits.** Archives up to 1 GB are accepted by default (`REPO_MAX_ZIP_MB`; the
+  archive is held in memory, so budget about twice its size in RAM). GitHub
+  downloads and ZIP uploads share that one limit.
 
 ## Deployment
 
@@ -301,7 +326,8 @@ with `npm run build` and set `VITE_API_BASE_URL` to the backend's URL.
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest tests/       # backend/ML — 148 tests
-cd frontend && npx vitest run # frontend — 42 tests
+cd frontend && npx vitest run # frontend unit tests — 44 tests
+cd frontend && npx playwright test # browser smoke tests, desktop + mobile — 6 tests (uses installed Chrome)
 ```
 
 Tests never call GitHub or Anthropic: the GitHub client is exercised through

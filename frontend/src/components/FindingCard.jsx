@@ -2,7 +2,7 @@ import { COLORS, SMELL_COLORS } from '../constants'
 import { VerdictBadge } from './Verdict'
 import { SeverityBadge } from './Severity'
 
-const KIND_COLOR = { duplicated_logic: '#E58AE0', circular_dependency: '#FF8FA3', excessive_coupling: '#F2994A', hub_like_dependency: '#B48CFF' }
+const KIND_COLOR = { duplicated_logic: '#8F6A00', circular_dependency: '#C62F3B', excessive_coupling: '#B5532F', hub_like_dependency: '#0F6B78' }
 const MEASURED = new Set(['model', 'rule', 'metrics'])
 
 // One finding: header, then either the measured evidence (smells) or the

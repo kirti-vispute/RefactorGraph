@@ -123,6 +123,7 @@ async def repo_upload(request: Request, name: str = "repository.zip"):
     if not buf:
         raise HTTPException(status_code=400, detail="Empty upload.")
     data = bytes(buf)
+    del buf  # free the second copy; matters at the 1 GB cap
     label = os.path.basename(name)[:120] or "repository.zip"
     meta = {"source": "zip", "name": label}
     return _submit("repo", label, lambda job: run_repo_job(bundle, job, lambda: data, meta))

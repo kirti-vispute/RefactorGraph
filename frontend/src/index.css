@@ -1,43 +1,50 @@
 @import "tailwindcss";
 
+/* Light paper ground, white panels, ink text, one olive-green accent. */
+:root { color-scheme: light; }
 :root {
-  --bg: #0f1219;
-  --surface: #171b24;
-  --surface-2: #1d222c;
-  --elevated: #222732;
-  --hover: #282e39;
+  --bg: #f6f4ee;
+  --surface: #ffffff;
+  --surface-2: #fbfaf6;
+  --elevated: #ffffff;
+  --hover: #efece3;
 
-  --border: #2c323d;
-  --border-strong: #373e4b;
-  --divider: #242933;
+  --border: #e3dfd3;
+  --border-strong: #cfcabb;
+  --divider: #ece8dc;
 
-  --text-primary: #f4f7fa;
-  --text-secondary: #a7afbc;
-  --text-muted: #707987;
-  --text-disabled: #4d5562;
+  --text-primary: #1b1c18;
+  --text-secondary: #55564d;
+  --text-muted: #6e6c61;
+  --text-disabled: #a9a699;
 
-  --accent: #7c8cff;
-  --accent-hover: #91a0ff;
-  --accent-muted: #252a4a;
+  --accent: #4f7a0a;
+  --accent-hover: #416508;
+  --accent-muted: #e6efcf;
 
-  --success: #3ddc97;
-  --warning: #f2c94c;
-  --danger: #ff6b6b;
-  --info: #5ba7ff;
+  --secondary: #0f6b78;
+  --secondary-muted: #dceef0;
+  --tertiary: #b5532f;
+  --tertiary-muted: #f7e4db;
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --success: #2e8b57;
+  --warning: #8f6a00;
+  --danger: #c62f3b;
+  --info: #0f6b78;
+
+  --font-sans: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Instrument Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 body {
   background-color: var(--bg);
+  /* flat paper ground; a faint grid nods to the graph theme without a glow */
   background-image:
-    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(124, 140, 255, 0.10), transparent 60%),
-    radial-gradient(ellipse 700px 450px at 100% 0%, rgba(91, 167, 255, 0.07), transparent 55%),
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.035) 1px, transparent 0);
-  background-size: auto, auto, 28px 28px;
-  background-repeat: no-repeat, no-repeat, repeat;
-  background-attachment: fixed, fixed, fixed;
+    linear-gradient(to right, rgba(27, 28, 24, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 28, 24, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -49,12 +56,10 @@ body {
 }
 
 ::selection {
-  background-color: var(--accent-muted);
-  color: var(--text-primary);
+  background-color: var(--accent);
+  color: #ffffff;
 }
 
-/* Webkit scrollbar polish -- Firefox/other browsers fall back to the
-   scrollbar-color rule above, which already matches this palette. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -77,24 +82,14 @@ input[type='checkbox'] {
   accent-color: var(--accent);
 }
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
+/* Page entrance: plays once on load. */
 .animate-fade-in {
-  animation: fadeIn 0.35s ease-out both;
+  animation: fadeIn 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -105,60 +100,42 @@ input[type='checkbox'] {
   }
 }
 
-/* ------------------------------------------------------------------------
-   "Lit" polish: additive effects only -- no existing token was changed.
-   ------------------------------------------------------------------------ */
-
-/* Slow aurora behind the page so the dark theme feels alive. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: -20% -10% auto -10%;
-  height: 70vh;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(40% 60% at 20% 30%, rgba(124, 140, 255, 0.16), transparent 70%),
-    radial-gradient(35% 55% at 80% 20%, rgba(61, 220, 151, 0.09), transparent 70%),
-    radial-gradient(40% 50% at 55% 70%, rgba(155, 124, 255, 0.10), transparent 70%);
-  filter: blur(30px);
-  animation: aurora 18s ease-in-out infinite alternate;
+/* Display headline: serif, tight, one colour; <em> carries the accent. */
+.rg-gradient-text,
+.rg-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  color: var(--text-primary);
+}
+.rg-display em {
+  color: var(--accent);
+  font-style: italic;
 }
 
-@keyframes aurora {
-  from { transform: translate3d(-2%, 0, 0) scale(1); opacity: 0.85; }
-  to { transform: translate3d(3%, 4%, 0) scale(1.08); opacity: 1; }
+/* Small mono label used above headings and on panels. */
+.rg-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
 }
 
-/* Gradient headline text. */
-.rg-gradient-text {
-  background: linear-gradient(100deg, #f4f7fa 0%, #91a0ff 40%, #5ba7ff 65%, #3ddc97 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: gradientShift 8s ease-in-out infinite alternate;
-}
-
-@keyframes gradientShift {
-  from { background-position: 0% center; }
-  to { background-position: 100% center; }
-}
-
-/* Cards lift and glow on hover, with a faint accent edge. */
+/* Linked cards lift 2px and pick up the accent edge. */
 .rg-card {
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .rg-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(124, 140, 255, 0.45) !important;
-  box-shadow: 0 0 0 1px rgba(124, 140, 255, 0.18), 0 10px 32px rgba(124, 140, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.4);
+  border-color: rgba(79, 122, 10, 0.45) !important;
+  box-shadow: 0 12px 28px rgba(27, 28, 24, 0.10);
 }
 
 .rg-dropzone:hover:not(:disabled) {
   border-color: var(--accent) !important;
-  background-color: rgba(124, 140, 255, 0.07);
-  box-shadow: inset 0 0 24px rgba(124, 140, 255, 0.10);
+  background-color: rgba(79, 122, 10, 0.05);
 }
 
 /* Indeterminate progress sweep. */

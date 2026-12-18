@@ -2,10 +2,13 @@ import cytoscape from 'cytoscape'
 import fcose from 'cytoscape-fcose'
 import { Maximize2, RotateCcw, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Graph3D from './Graph3D'
 import {
   COLORS,
   EDGE_TYPE_COLORS,
+  GRAPH_FONT,
   NODE_TYPE_COLORS,
+  NODE_TYPE_SHAPES,
   NOT_AVAILABLE,
   REFACTORING_RECOMMENDATIONS,
   SMELL_LABELS,
@@ -24,103 +27,65 @@ cytoscape.use(fcose)
 // actual prediction) is layered on top rather than replacing this.
 const MIN_SIZE = 6
 const MAX_SIZE = 34
+const STRUCTURAL = new Set(['module', 'class', 'method', 'function'])
+
+const SEMANTIC = new Set(Object.keys(EDGE_TYPE_COLORS).filter((t) => t !== 'contains' && t !== 'belongs_to'))
 
 function stylesheet() {
-  const nodeColorRules = Object.entries(NODE_TYPE_COLORS).map(([type, color]) => ({
-    selector: `node[type = "${type}"]`,
-    style: { 'background-color': color },
-  }))
-  const edgeColorRules = Object.entries(EDGE_TYPE_COLORS).map(([type, color]) => ({
+  const nodeRules = Object.entries(NODE_TYPE_COLORS).flatMap(([type, color]) => [
+    { selector: `node[type = "${type}"]`, style: { 'background-color': color, shape: NODE_TYPE_SHAPES[type] } },
+  ])
+  const edgeRules = Object.entries(EDGE_TYPE_COLORS).map(([type, color]) => ({
     selector: `edge[type = "${type}"]`,
-    style: { 'line-color': color },
+    style: { 'line-color': color, 'target-arrow-color': color },
   }))
+  // coloured ring + soft halo for any state that needs attention
+  const ring = (color, width = 3.5) => ({
+    'border-width': width, 'border-color': color, 'border-opacity': 1,
+    'underlay-color': color, 'underlay-opacity': 0.18, 'underlay-padding': 7,
+  })
 
   return [
     {
       selector: 'node',
       style: {
-        shape: 'ellipse',
         width: 'data(size)',
         height: 'data(size)',
         label: 'data(label)',
         color: COLORS.textPrimary,
-        'font-family': 'var(--font-mono)',
+        'font-family': GRAPH_FONT,
         'font-size': 'data(fontSize)',
         'font-weight': 500,
         'text-valign': 'bottom',
-        'text-margin-y': 3,
-        'text-outline-width': 2,
-        'text-outline-color': COLORS.bg,
-        'background-opacity': 0.95,
-        'border-width': 1.5,
-        'border-color': COLORS.bg,
-        'border-opacity': 0.8,
-        'shadow-blur': 10,
-        'shadow-color': 'black',
-        'shadow-opacity': 0.45,
-        'shadow-offset-x': 0,
-        'shadow-offset-y': 1,
-        'transition-property': 'shadow-blur, shadow-opacity, border-width, border-color, border-opacity',
+        'text-margin-y': 6,
+        'text-background-color': COLORS.surface,
+        'text-background-opacity': 0.88,
+        'text-background-padding': 2,
+        'text-background-shape': 'roundrectangle',
+        'min-zoomed-font-size': 6,
+        'border-width': 2.5,
+        'border-color': COLORS.surface,
+        'background-opacity': 1,
+        'transition-property': 'opacity, border-width, underlay-opacity',
         'transition-duration': 150,
       },
     },
-    ...nodeColorRules,
+    ...nodeRules,
+    { selector: 'node.hovered', style: ring(COLORS.textPrimary, 3) },
+    { selector: 'node.smell', style: ring(COLORS.danger, 4) },
+    { selector: 'node.focused', style: ring(COLORS.accent, 4) },
+    { selector: 'node.search-match', style: ring(COLORS.tertiary, 4) },
+    { selector: 'node.dimmed, edge.dimmed', style: { opacity: 0.1 } },
+    { selector: 'node.faded, edge.faded', style: { opacity: 0.14 } },
     {
-      selector: 'node.hovered',
-      style: {
-        'border-width': 2,
-        'border-color': COLORS.textPrimary,
-        'border-opacity': 0.95,
-        'shadow-blur': 18,
-        'shadow-color': COLORS.textPrimary,
-        'shadow-opacity': 0.25,
-      },
-    },
-    {
-      selector: 'node.smell',
-      style: {
-        'border-width': 2.5,
-        'border-color': COLORS.danger,
-        'border-opacity': 1,
-        'shadow-blur': 22,
-        'shadow-color': COLORS.danger,
-        'shadow-opacity': 0.55,
-      },
-    },
-    {
-      selector: 'node.focused',
-      style: {
-        'border-width': 3,
-        'border-color': COLORS.accent,
-        'border-opacity': 1,
-        'shadow-blur': 24,
-        'shadow-color': COLORS.accent,
-        'shadow-opacity': 0.6,
-      },
-    },
-    {
-      selector: 'node.search-match',
-      style: {
-        'border-width': 3,
-        'border-color': COLORS.warning,
-        'border-opacity': 1,
-        'shadow-blur': 24,
-        'shadow-color': COLORS.warning,
-        'shadow-opacity': 0.6,
-      },
-    },
-    {
-      selector: 'node.dimmed, edge.dimmed',
-      style: { opacity: 0.1 },
-    },
-    {
+      // containment: the quiet skeleton of the file
       selector: 'edge',
       style: {
-        width: 1,
-        'line-color': '#4a5568',
-        'curve-style': 'haystack',
-        'haystack-radius': 0.3,
-        opacity: 0.32,
+        width: 1.2,
+        'line-color': COLORS.borderStrong,
+        'curve-style': 'bezier',
+        'control-point-step-size': 16,
+        opacity: 0.9,
         label: '',
         'line-cap': 'round',
         'transition-property': 'opacity, width',
@@ -128,51 +93,35 @@ function stylesheet() {
       },
     },
     {
+      // meaning: calls / uses / accesses / inherits get colour and an arrow
+      selector: 'edge[?semantic]',
+      style: { width: 1.8, 'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.85 },
+    },
+    ...edgeRules,
+    {
       selector: 'edge.label-visible',
       style: {
-        'curve-style': 'bezier',
-        opacity: 0.95,
-        width: 1.6,
+        width: 2.2,
+        opacity: 1,
         label: 'data(type)',
-        'font-family': 'var(--font-mono)',
+        'font-family': GRAPH_FONT,
         'font-size': 9,
         color: COLORS.textSecondary,
         'text-rotation': 'autorotate',
-        'text-background-color': COLORS.surface2,
-        'text-background-opacity': 0.95,
+        'text-background-color': COLORS.surface,
+        'text-background-opacity': 1,
         'text-background-padding': 3,
         'text-background-shape': 'roundrectangle',
         'text-border-width': 1,
         'text-border-color': COLORS.borderDefault,
         'text-border-opacity': 1,
         'target-arrow-shape': 'triangle',
-        'target-arrow-color': '#4a5568',
-        'arrow-scale': 0.7,
-        'line-cap': 'round',
+        'arrow-scale': 0.8,
       },
     },
-    ...edgeColorRules,
-    ...Object.entries(EDGE_TYPE_COLORS).map(([type, color]) => ({
-      selector: `edge[type = "${type}"].label-visible`,
-      style: { 'target-arrow-color': color },
-    })),
     {
       selector: 'edge.focused',
-      style: {
-        'curve-style': 'bezier',
-        'line-fill': 'linear-gradient',
-        'line-gradient-stop-colors': `${COLORS.accent} ${COLORS.accentHover}`,
-        'line-gradient-stop-positions': '0% 100%',
-        'line-color': COLORS.accent,
-        width: 2,
-        opacity: 1,
-        label: 'data(type)',
-        color: COLORS.textPrimary,
-        'target-arrow-shape': 'triangle',
-        'target-arrow-color': COLORS.accentHover,
-        'arrow-scale': 0.8,
-        'line-cap': 'round',
-      },
+      style: { width: 2.4, opacity: 1, 'line-color': COLORS.accent, 'target-arrow-color': COLORS.accent, 'target-arrow-shape': 'triangle', label: 'data(type)', color: COLORS.textPrimary },
     },
   ]
 }
@@ -185,6 +134,7 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [selectedEdge, setSelectedEdge] = useState(null)
   const [tooltip, setTooltip] = useState(null) // { x, y, node }
+  const [view, setView] = useState('2d')
 
   const presentTypes = useMemo(() => {
     const types = new Set(graph.nodes.map((n) => n.type))
@@ -196,6 +146,8 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
     for (const n of graph.nodes) counts.set(n.type, (counts.get(n.type) ?? 0) + 1)
     return counts
   }, [graph])
+
+  const edgeTypes = useMemo(() => [...new Set(graph.edges.map((e) => e.type))].filter((t) => SEMANTIC.has(t)), [graph])
 
   const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph])
 
@@ -215,8 +167,9 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
     () => [
       ...graph.nodes.map((n) => {
         const degree = degreeById.get(n.id) ?? 0
-        const size = MIN_SIZE + (MAX_SIZE - MIN_SIZE) * (degree / maxDegree)
-        const labelVisible = degree >= 0.35 * maxDegree
+        const size = Math.max(STRUCTURAL.has(n.type) ? 18 : MIN_SIZE, MIN_SIZE + (MAX_SIZE - MIN_SIZE) * (degree / maxDegree))
+        // structural nodes are always named; params/attributes/imports only when they are hubs
+        const labelVisible = STRUCTURAL.has(n.type) || degree >= 0.35 * maxDegree
         const shortName = n.type === 'module' || n.type === 'import' ? n.name : n.name.split('.').pop()
         return {
           data: {
@@ -225,17 +178,40 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
             name: n.name,
             degree,
             size,
-            fontSize: labelVisible ? 10 : 0,
+            fontSize: labelVisible ? 10.5 : 0,
             label: labelVisible ? shortName : '',
           },
         }
       }),
       ...graph.edges.map((e, i) => ({
-        data: { id: `e${i}`, source: e.source, target: e.target, type: e.type },
+        data: { id: `e${i}`, source: e.source, target: e.target, type: e.type, semantic: SEMANTIC.has(e.type) ? 1 : 0 },
       })),
     ],
     [graph, degreeById, maxDegree],
   )
+
+  // data for the 3D view: same colours, filters and smell rings as the 2D graph
+  const scene3d = useMemo(() => {
+    const keep = new Set(graph.nodes.filter((n) => activeTypes.has(n.type)).map((n) => n.id))
+    const smelly = new Set([...predictionsByNodeId].filter(([, v]) => v.some((e) => e.prediction.predicted)).map(([id]) => id))
+    return {
+      nodes: graph.nodes.filter((n) => keep.has(n.id)).map((n) => {
+        const d = degreeById.get(n.id) ?? 0
+        const structural = STRUCTURAL.has(n.type)
+        return {
+          id: n.id,
+          label: n.name.split('.').pop(),
+          color: NODE_TYPE_COLORS[n.type],
+          size: (structural ? 3.2 : 1.6) + 3 * (d / maxDegree),
+          ring: smelly.has(n.id) ? COLORS.danger : null,
+          showLabel: structural,
+        }
+      }),
+      links: graph.edges
+        .filter((e) => keep.has(e.source) && keep.has(e.target))
+        .map((e) => ({ source: e.source, target: e.target, color: EDGE_TYPE_COLORS[e.type], semantic: SEMANTIC.has(e.type) })),
+    }
+  }, [graph, activeTypes, predictionsByNodeId, degreeById, maxDegree])
 
   useEffect(() => {
     const cy = cytoscape({
@@ -252,11 +228,17 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
         name: 'fcose',
         quality: 'proof',
         animate: false,
-        nodeSeparation: 60,
-        idealEdgeLength: 55,
-        nodeRepulsion: 6500,
-        gravity: 0.3,
-        padding: 30,
+        randomize: true,
+        // containment edges pull a class and its members into a tight cluster;
+        // semantic edges are long and weak, so clusters spread out instead of knotting
+        idealEdgeLength: (e) => (e.data('semantic') ? 160 : 46),
+        edgeElasticity: (e) => (e.data('semantic') ? 0.08 : 0.7),
+        nodeRepulsion: 16000,
+        nodeSeparation: 90,
+        nodeDimensionsIncludeLabels: true,
+        packComponents: true,
+        gravity: 0.2,
+        padding: 36,
         fit: true,
       },
       wheelSensitivity: 0.25,
@@ -283,6 +265,7 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
       const node = evt.target
       node.addClass('hovered')
       node.connectedEdges().addClass('label-visible')
+      cy.elements().not(node.closedNeighborhood()).addClass('faded')
       const pos = node.renderedPosition()
       const rect = containerRef.current.getBoundingClientRect()
       setTooltip({ x: rect.left + pos.x, y: rect.top + pos.y, node: nodeById.get(node.id()) })
@@ -291,6 +274,7 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
       const node = evt.target
       node.removeClass('hovered')
       node.connectedEdges().removeClass('label-visible')
+      cy.elements().removeClass('faded')
       setTooltip(null)
     })
     cy.on('mouseover', 'edge', (evt) => evt.target.addClass('label-visible'))
@@ -424,26 +408,52 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
     <section>
       <div className="mb-3 flex items-baseline justify-between">
         <div>
-          <h2 className="text-[15px] font-semibold text-[color:var(--text-primary)]">Code Structure Graph</h2>
+          <h2 className="rg-display text-[28px]">Code Structure Graph</h2>
           <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
             {graph.nodes.length} nodes &middot; {graph.edges.length} edges &middot; red ring = detected smell
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_260px]">
-        <div className="relative">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="relative min-w-0">
           <div
             ref={containerRef}
-            className="h-[520px] rounded-[10px] border"
+            className="h-[clamp(380px,62vh,640px)] rounded-[10px] border"
+            hidden={view === '3d'}
             style={{
-              backgroundColor: COLORS.bg,
-              backgroundImage: `radial-gradient(ellipse 70% 60% at 50% 40%, ${COLORS.surface2} 0%, ${COLORS.bg} 100%)`,
+              backgroundColor: COLORS.surface2,
+              backgroundImage: `radial-gradient(circle at 1px 1px, ${COLORS.borderDefault} 1px, transparent 0)`,
+              backgroundSize: '24px 24px',
               borderColor: COLORS.borderDefault,
               boxShadow: COLORS.shadowCard,
             }}
           />
-          <div className="absolute right-3 top-3 flex gap-1.5">
+          {view === '3d' && (
+            <Graph3D
+              nodes={scene3d.nodes}
+              links={scene3d.links}
+              selectedId={selectedNodeId}
+              onSelect={(id) => { setSelectedEdge(null); setSelectedNodeId(id) }}
+              className="h-[clamp(380px,62vh,640px)] overflow-hidden rounded-[10px] border"
+            />
+          )}
+          <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+            <div role="group" aria-label="Graph view" className="flex overflow-hidden rounded-md border text-xs font-medium" style={{ borderColor: COLORS.borderDefault, backgroundColor: COLORS.surface }}>
+              {['2d', '3d'].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className="px-2.5 py-1 transition-colors"
+                  style={{ backgroundColor: view === v ? COLORS.accent : 'transparent', color: view === v ? '#fff' : COLORS.textSecondary }}
+                >
+                  {v.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {view === '2d' && (<>
             <button
               type="button"
               onClick={fit}
@@ -468,6 +478,7 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
               <RotateCcw size={13} />
               Reset
             </button>
+            </>)}
           </div>
 
           {tooltip && (
@@ -623,6 +634,24 @@ export default function CodeGraph({ graph, predictionsByNodeId, focusSelection, 
               })}
             </ul>
           </div>
+
+          {edgeTypes.length > 0 && (
+            <div className="mt-3 border-t pt-3" style={{ borderColor: COLORS.divider }}>
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: COLORS.textMuted }}>Relationships</div>
+              <ul className="space-y-1 text-xs" style={{ color: COLORS.textSecondary }}>
+                {edgeTypes.map((t) => (
+                  <li key={t} className="flex items-center gap-2">
+                    <span className="inline-block h-0.5 w-5 rounded" style={{ backgroundColor: EDGE_TYPE_COLORS[t] }} />
+                    {t}
+                  </li>
+                ))}
+                <li className="flex items-center gap-2" style={{ color: COLORS.textMuted }}>
+                  <span className="inline-block h-0.5 w-5 rounded" style={{ backgroundColor: EDGE_TYPE_COLORS.contains }} />
+                  contains
+                </li>
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </section>

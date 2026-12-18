@@ -11,7 +11,7 @@ export default function RuleSmells({
   if (!findings || findings.length === 0) return null
   return (
     <section>
-      <h2 className="mb-1 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>{title}</h2>
+      <h2 className="rg-display mb-1 text-[28px]" style={{ color: COLORS.textPrimary }}>{title}</h2>
       <p className="mb-3 text-xs" style={{ color: COLORS.textMuted }}>
         {description}
       </p>

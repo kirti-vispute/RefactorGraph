@@ -100,7 +100,7 @@ export default function App() {
     return (
       <>
         {repoError && (
-          <p role="alert" className="mx-auto max-w-6xl px-6 pt-4 text-[13px]" style={{ color: '#FF6B6B' }}>{repoError}</p>
+          <p role="alert" className="mx-auto max-w-6xl px-6 pt-4 text-[13px]" style={{ color: '#C62F3B' }}>{repoError}</p>
         )}
         <RepoResultsPage
           overview={repo.overview}

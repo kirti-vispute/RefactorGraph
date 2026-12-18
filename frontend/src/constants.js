@@ -16,11 +16,11 @@ export const RULE_SMELL_LABELS = {
 export const ALL_SMELL_LABELS = { ...SMELL_LABELS, ...RULE_SMELL_LABELS }
 
 export const SMELL_COLORS = {
-  long_method: '#F2C94C',
-  feature_envy: '#FF6B6B',
-  god_class: '#9B7CFF',
-  long_parameter_list: '#45C2B8',
-  complex_method: '#F2994A',
+  long_method: '#8F6A00',
+  feature_envy: '#C62F3B',
+  god_class: '#0F6B78',
+  long_parameter_list: '#4C5C99',
+  complex_method: '#B5532F',
 }
 
 export const REFACTORING_RECOMMENDATIONS = {
@@ -34,55 +34,64 @@ export const REFACTORING_RECOMMENDATIONS = {
 export const NODE_TYPES = ['module', 'class', 'method', 'function', 'attribute', 'parameter', 'import']
 
 // --- Design system tokens -------------------------------------------------
-// Professional dark developer-tool palette (Linear/Vercel/Raycast-adjacent).
+// Light paper palette: warm off-white ground, white panels, ink text, one olive-green accent.
 export const COLORS = {
-  bg: '#0F1219',
-  surface: '#171B24',
-  surface2: '#1D222C',
-  elevated: '#222732',
-  hover: '#282E39',
+  bg: '#F6F4EE',
+  surface: '#FFFFFF',
+  surface2: '#FBFAF6',
+  elevated: '#FFFFFF',
+  hover: '#EFECE3',
 
-  borderDefault: '#2C323D',
-  borderStrong: '#373E4B',
-  divider: '#242933',
+  borderDefault: '#E3DFD3',
+  borderStrong: '#CFCABB',
+  divider: '#ECE8DC',
 
-  textPrimary: '#F4F7FA',
-  textSecondary: '#A7AFBC',
-  textMuted: '#707987',
-  textDisabled: '#4D5562',
+  textPrimary: '#1B1C18',
+  textSecondary: '#55564D',
+  textMuted: '#6E6C61',
+  textDisabled: '#A9A699',
 
-  accent: '#7C8CFF',
-  accentHover: '#91A0FF',
-  accentMuted: '#252A4A',
+  accent: '#4F7A0A',
+  accentHover: '#416508',
+  accentMuted: '#E6EFCF',
 
-  success: '#3DDC97',
-  warning: '#F2C94C',
-  danger: '#FF6B6B',
-  info: '#5BA7FF',
+  // Secondary (deep teal) and tertiary (terracotta clay) sit beside the olive primary:
+  // an earthy trio. Secondary = links, info, calls; tertiary = warm emphasis.
+  secondary: '#0F6B78',
+  secondaryHover: '#0B5560',
+  secondaryMuted: '#DCEEF0',
+  tertiary: '#B5532F',
+  tertiaryHover: '#97431F',
+  tertiaryMuted: '#F7E4DB',
+
+  success: '#2E8B57',
+  warning: '#8F6A00',
+  danger: '#C62F3B',
+  info: '#0F6B78',
 
   // Same +15-ish lightness shift applied to the danger/error surfaces as
   // the base bg/surface scale above, so error banners don't read as a
   // leftover darker patch against the now-lighter theme.
-  dangerBg: '#31191D',
-  dangerBorder: '#532A35',
+  dangerBg: '#FBECEE',
+  dangerBorder: '#F0C2C7',
 
   // Soft glows/shadows layered on top of the flat palette above -- additive
   // only, nothing existing was renamed or removed (several tests assert
   // exact COLORS.* values elsewhere, e.g. CodeGraph.test.jsx).
-  glowAccent: 'rgba(124, 140, 255, 0.18)',
-  glowAccentStrong: 'rgba(124, 140, 255, 0.35)',
-  shadowCard: '0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28)',
-  shadowCardHover: '0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.4)',
+  glowAccent: 'rgba(79, 122, 10, 0.14)',
+  glowAccentStrong: 'rgba(79, 122, 10, 0.28)',
+  shadowCard: '0 1px 2px rgba(27, 28, 24, 0.05), 0 6px 20px rgba(27, 28, 24, 0.05)',
+  shadowCardHover: '0 1px 2px rgba(27, 28, 24, 0.06), 0 12px 32px rgba(27, 28, 24, 0.10)',
 }
 
 export const NODE_TYPE_COLORS = {
-  module: '#5B8DEF',
-  class: '#9B7CFF',
-  method: '#6F9CFF',
-  function: '#45C2B8',
-  attribute: '#D9A441',
-  parameter: '#62B88F',
-  import: '#F27DAF',
+  module: '#2F3029',
+  class: '#4F7A0A',
+  method: '#0F6B78',
+  function: '#4C5C99',
+  attribute: '#A67C00',
+  parameter: '#7E9B6A',
+  import: '#B5532F',
 }
 
 export const NODE_TYPE_SHAPES = {
@@ -96,21 +105,24 @@ export const NODE_TYPE_SHAPES = {
 }
 
 export const EDGE_TYPE_COLORS = {
-  contains: '#566174',
-  calls: '#6F9CFF',
-  uses: '#45C2B8',
-  accesses: '#D9A441',
-  inherits: '#9B7CFF',
-  imports: '#707987',
-  belongs_to: '#566174',
+  contains: '#BDB9AB',
+  calls: '#0F6B78',
+  uses: '#4C5C99',
+  accesses: '#A67C00',
+  inherits: '#4F7A0A',
+  imports: '#9A978A',
+  belongs_to: '#BDB9AB',
 }
+
+// Cytoscape draws on a canvas, which cannot resolve CSS variables such as var(--font-mono).
+export const GRAPH_FONT = 'JetBrains Mono, ui-monospace, Menlo, Consolas, monospace'
 
 export const NOT_AVAILABLE = 'Not available from analysis.'
 
 // --- repository-level view ---------------------------------------------------
 export const SEVERITY_ORDER = ['high', 'medium', 'low']
-export const SEVERITY_COLORS = { high: '#FF6B6B', medium: '#F2C94C', low: '#5BA7FF' }
+export const SEVERITY_COLORS = { high: '#C62F3B', medium: '#C28F00', low: '#0F6B78' }
 export const CATEGORY_LABELS = { code_smell: 'Code smells', duplication: 'Duplicated logic', architecture: 'Architecture' }
 export const EDGE_KIND_LABELS = { import: 'imports', call: 'calls', inherit: 'inherits' }
-export const EDGE_KIND_COLORS = { import: '#5A6372', call: '#7C8CFF', inherit: '#B48CFF' }
+export const EDGE_KIND_COLORS = { import: '#9A978A', call: '#0F6B78', inherit: '#4F7A0A' }
 export const ROLE_LABELS = { hub: 'Hub', entry: 'Entry point', leaf: 'Leaf', isolated: 'Isolated' }

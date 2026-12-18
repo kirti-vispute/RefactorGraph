@@ -6,7 +6,7 @@ import { COLORS, NOT_AVAILABLE, REFACTORING_RECOMMENDATIONS, SMELL_LABELS } from
 const TASK_ACCENT = {
   long_method: COLORS.warning,
   feature_envy: COLORS.danger,
-  god_class: '#9B7CFF',
+  god_class: '#0F6B78',
 }
 
 function Field({ label, children, valueColor }) {
@@ -25,7 +25,7 @@ export default function SmellDetailPanel({ selection }) {
   if (!selection) {
     return (
       <section>
-        <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Detailed Smell Analysis</h2>
+        <h2 className="rg-display mb-3 text-[28px]" style={{ color: COLORS.textPrimary }}>Detailed Smell Analysis</h2>
         <p
           className="flex flex-col items-center justify-center gap-2 rounded-[10px] border px-4 py-8 text-center text-[13px]"
           style={{ backgroundColor: COLORS.surface, borderColor: COLORS.borderDefault, color: COLORS.textMuted }}
@@ -45,7 +45,7 @@ export default function SmellDetailPanel({ selection }) {
 
   return (
     <section>
-      <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Detailed Smell Analysis</h2>
+      <h2 className="rg-display mb-3 text-[28px]" style={{ color: COLORS.textPrimary }}>Detailed Smell Analysis</h2>
       <div
         className="relative overflow-hidden rounded-[10px] border p-5"
         style={{ backgroundColor: COLORS.surface, borderColor: COLORS.borderDefault, boxShadow: COLORS.shadowCard }}

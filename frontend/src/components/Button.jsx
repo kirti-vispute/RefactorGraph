@@ -2,12 +2,12 @@ import { COLORS } from '../constants'
 
 const VARIANTS = {
   primary: {
-    bg: `linear-gradient(180deg, ${COLORS.accentHover} 0%, ${COLORS.accent} 100%)`,
-    hoverBg: `linear-gradient(180deg, ${COLORS.accentHover} 0%, ${COLORS.accentHover} 100%)`,
+    bg: COLORS.accent,
+    hoverBg: COLORS.accentHover,
     color: COLORS.bg,
     border: 'transparent',
-    shadow: `0 1px 2px rgba(0,0,0,0.3), 0 4px 14px ${COLORS.glowAccent}`,
-    hoverShadow: `0 1px 2px rgba(0,0,0,0.3), 0 6px 20px ${COLORS.glowAccentStrong}`,
+    shadow: 'none',
+    hoverShadow: `0 6px 18px ${COLORS.glowAccent}`,
   },
   secondary: {
     bg: COLORS.surface2, hoverBg: COLORS.hover, color: COLORS.textSecondary, border: COLORS.borderDefault,

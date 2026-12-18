@@ -1,4 +1,4 @@
-import { AlertOctagon, AlertTriangle, Bot, CheckCircle2, ExternalLink, GitPullRequest, Info, Loader2, Send } from 'lucide-react'
+import { AlertOctagon, AlertTriangle, Bot, CheckCircle2, ExternalLink, Info, Loader2, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { assistPR, askAssistant, getPRJob, pollJob, startPRAnalysis } from '../api'
 import { ALL_SMELL_LABELS, COLORS, SMELL_COLORS } from '../constants'
@@ -142,7 +142,7 @@ function Results({ job, config }) {
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Code smells in this PR</h2>
+        <h2 className="rg-display mb-3 text-[28px]" style={{ color: COLORS.textPrimary }}>Code smells in this PR</h2>
         {inPr.length === 0 ? (
           <p className="flex items-center gap-2 text-[13px]" style={{ color: COLORS.success }}><CheckCircle2 size={15} />This PR introduces no new code smells in its changed Python files.</p>
         ) : (
@@ -171,7 +171,7 @@ function Results({ job, config }) {
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Pre-merge checks</h2>
+        <h2 className="rg-display mb-3 text-[28px]" style={{ color: COLORS.textPrimary }}>Pre-merge checks</h2>
         <ul className="space-y-2">
           {preflight.length === 0 && <li className="flex items-center gap-2 text-[13px]" style={{ color: COLORS.success }}><CheckCircle2 size={15} />Nothing blocking found.</li>}
           {preflight.map((item, i) => {
@@ -267,13 +267,13 @@ export default function PRPage({ config }) {
   }
 
   return (
-    <main className="animate-fade-in mx-auto w-full max-w-5xl px-5 pb-12 pt-8 sm:px-8">
-      <header className="mb-7 max-w-3xl">
-        <div className="mb-4 inline-flex items-center gap-2 border-l-2 pl-3" style={{ borderColor: COLORS.accent }}>
-          <GitPullRequest size={15} style={{ color: COLORS.accent }} />
-          <span className="text-[11px] font-semibold uppercase" style={{ color: COLORS.textSecondary }}>Pull request review</span>
-        </div>
-        <h1 className="rg-gradient-text text-3xl font-semibold leading-tight sm:text-4xl">What smells did this PR add?</h1>
+    <main className="animate-fade-in mx-auto w-full max-w-6xl px-5 pb-12 pt-8 sm:px-8">
+      <header className="mb-10 max-w-3xl pt-4">
+        <p className="rg-eyebrow mb-5 flex items-center gap-2">
+          <span className="h-px w-6" style={{ backgroundColor: COLORS.accent }} />
+          Pull request review
+        </p>
+        <h1 className="rg-display text-[44px] sm:text-6xl lg:text-[68px]">What smells did this PR <em>add</em>?</h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-7" style={{ color: COLORS.textSecondary }}>
           Paste a GitHub pull request. RefactorGraph analyses only the changed Python files, separates smells the PR introduced from ones it merely
           touched, checks for merge and CI problems, and the assistant helps you fix them.

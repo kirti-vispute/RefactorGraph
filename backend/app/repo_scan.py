@@ -34,8 +34,8 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Limits:
-    max_zip_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_ZIP_MB", 100) * 1024 * 1024)
-    max_entries: int = field(default_factory=lambda: _env_int("REPO_MAX_ENTRIES", 30000))
+    max_zip_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_ZIP_MB", 1024) * 1024 * 1024)
+    max_entries: int = field(default_factory=lambda: _env_int("REPO_MAX_ENTRIES", 100000))
     max_file_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_FILE_KB", 1000) * 1024)
     max_total_py_bytes: int = field(default_factory=lambda: _env_int("REPO_MAX_TOTAL_PY_MB", 60) * 1024 * 1024)
     max_files: int = field(default_factory=lambda: _env_int("REPO_MAX_FILES", 400))

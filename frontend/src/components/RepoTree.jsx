@@ -37,7 +37,7 @@ function DefNode({ node, depth }) {
         ) : (
           <span className="w-3 shrink-0" />
         )}
-        <Icon size={12} className="shrink-0" style={{ color: node.kind === 'class' ? '#9B7CFF' : COLORS.info }} />
+        <Icon size={12} className="shrink-0" style={{ color: node.kind === 'class' ? '#4F7A0A' : COLORS.info }} />
         <span className="truncate font-mono" style={{ color: COLORS.textPrimary }}>{node.async ? 'async ' : ''}{node.name}</span>
         <span className="shrink-0 text-[10px]" style={{ color: COLORS.textMuted }}>L{node.line_start}–{node.line_end}</span>
         {(node.smells || []).map((s) => (

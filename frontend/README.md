@@ -10,9 +10,12 @@ alongside a matching refactoring recommendation.
 
 - **React** (function components, hooks) for the UI.
 - **Tailwind CSS** for styling.
-- **Cytoscape.js** (`cytoscape-fcose` layout) for the interactive code
-  graph.
-- **Vite** for dev server/build, **Vitest** + Testing Library for tests.
+- **Cytoscape.js** (`cytoscape-fcose` layout) for the interactive 2D code
+  and repository graphs.
+- **three.js** / **3d-force-graph** for the optional 3D graph view and the
+  decorative hero (lazy-loaded).
+- **Vite** for dev server/build, **Vitest** + Testing Library for unit tests,
+  **Playwright** for browser smoke tests.
 
 ## Backend integration
 
@@ -37,5 +40,6 @@ Requires the backend running separately (default
 ## Testing
 
 ```bash
-npx vitest run
+npx vitest run        # unit tests
+npx playwright test   # browser tests (desktop + mobile, uses installed Chrome; starts the dev server)
 ```

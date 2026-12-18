@@ -5,7 +5,7 @@ import { VerdictBadge } from './Verdict'
 const CARD_ACCENT = {
   long_method: COLORS.warning,
   feature_envy: COLORS.danger,
-  god_class: '#9B7CFF',
+  god_class: '#0F6B78',
 }
 
 const CARD_ICON = {
@@ -29,7 +29,7 @@ export default function DetectionSummary({ results, selected, onSelect }) {
 
   return (
     <section>
-      <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Detection Summary</h2>
+      <h2 className="rg-display mb-3 text-[28px]" style={{ color: COLORS.textPrimary }}>Detection Summary</h2>
 
       <div className="grid grid-cols-3 gap-3">
         {tasks.map((task, i) => {

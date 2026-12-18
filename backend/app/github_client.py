@@ -109,7 +109,7 @@ class PRFile:
 
 class GitHubClient:
     def __init__(self, token: Optional[str] = None, transport: Optional[httpx.BaseTransport] = None,
-                 max_download_bytes: int = 100 * 1024 * 1024):
+                 max_download_bytes: Optional[int] = None):
         self.token = token if token is not None else (os.environ.get("GITHUB_TOKEN") or None)
         headers = {
             "Accept": "application/vnd.github+json",
@@ -122,7 +122,9 @@ class GitHubClient:
             base_url=GITHUB_API, headers=headers, timeout=httpx.Timeout(30.0, connect=10.0),
             follow_redirects=True, transport=transport,
         )
-        self.max_download_bytes = max_download_bytes
+        # same cap as uploads (REPO_MAX_ZIP_MB), so one env var governs both
+        from .repo_scan import Limits
+        self.max_download_bytes = max_download_bytes or Limits().max_zip_bytes
 
     def close(self) -> None:
         self._http.close()

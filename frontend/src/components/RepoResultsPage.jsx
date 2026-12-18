@@ -1,4 +1,5 @@
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
+import { Mark } from './Brand'
 import { useMemo, useState } from 'react'
 import { COLORS } from '../constants'
 import Button from './Button'
@@ -53,10 +54,10 @@ export default function RepoResultsPage({ overview, onOpenFile, onReset, opening
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b px-6 py-3 backdrop-blur" style={{ backgroundColor: `${COLORS.bg}f2`, borderColor: COLORS.borderDefault, boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+      <header className="sticky top-0 z-10 border-b py-3 backdrop-blur" style={{ backgroundColor: `${COLORS.bg}f2`, borderColor: COLORS.borderDefault, boxShadow: '0 1px 0 rgba(27,28,24,0.04)' }}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: COLORS.accent, boxShadow: `0 0 10px ${COLORS.glowAccentStrong}` }} />
+            <Mark size={30} className="shrink-0" />
             <div className="min-w-0">
               <div className="text-[11px] font-medium uppercase tracking-[0.08em]" style={{ color: COLORS.textMuted }}>RefactorGraph · Repository</div>
               <h1 className="truncate text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>

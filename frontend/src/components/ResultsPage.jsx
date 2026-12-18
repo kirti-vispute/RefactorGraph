@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Mark } from './Brand'
 import { COLORS } from '../constants'
 import AnalysisSummary from './AnalysisSummary'
 import Button from './Button'
@@ -31,12 +32,12 @@ export default function ResultsPage({ analysis, onReset, resetLabel = 'Analyze A
   return (
     <div className="min-h-screen">
       <header
-        className="sticky top-0 z-10 border-b px-6 py-3 backdrop-blur"
-        style={{ backgroundColor: `${COLORS.bg}f2`, borderColor: COLORS.borderDefault, boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}
+        className="sticky top-0 z-10 border-b py-3 backdrop-blur"
+        style={{ backgroundColor: `${COLORS.bg}f2`, borderColor: COLORS.borderDefault, boxShadow: '0 1px 0 rgba(27,28,24,0.04)' }}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: COLORS.accent, boxShadow: `0 0 10px ${COLORS.glowAccentStrong}` }} />
+            <Mark size={30} className="shrink-0" />
             <div>
               <div className="text-[11px] font-medium uppercase tracking-[0.08em]" style={{ color: COLORS.textMuted }}>
                 RefactorGraph{crumb ? ` · ${crumb}` : ''}

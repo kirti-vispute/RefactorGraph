@@ -85,12 +85,12 @@ describe('CodeGraph', () => {
 
     await userEvent.click(checkbox)
     expect(checkbox).not.toBeChecked()
-    expect(label).toHaveStyle({ color: 'rgb(77, 85, 98)' }) // COLORS.textDisabled
+    expect(label).toHaveStyle({ color: 'rgb(169, 166, 153)' }) // COLORS.textDisabled
     expect(cy.$id('function:0').hasClass('dimmed')).toBe(true)
 
     await userEvent.click(checkbox)
     expect(checkbox).toBeChecked()
-    expect(label).toHaveStyle({ color: 'rgb(167, 175, 188)' }) // COLORS.textSecondary
+    expect(label).toHaveStyle({ color: 'rgb(85, 86, 77)' }) // COLORS.textSecondary
     expect(cy.$id('function:0').hasClass('dimmed')).toBe(false)
   })
 

@@ -24,10 +24,16 @@ function Stat({ label, value, accent, icon: Icon, delay }) {
 // Every value here comes directly from AnalyzeResponse.summary -- nothing
 // on this panel is computed or estimated on the frontend.
 export default function AnalysisSummary({ summary }) {
+  const total = summary.n_detected + (summary.n_rule_detected ?? 0)
   return (
     <section>
-      <h2 className="mb-3 text-[15px] font-semibold" style={{ color: COLORS.textPrimary }}>Analysis Summary</h2>
-      <div className="mb-3 truncate font-mono text-[13px]" style={{ color: COLORS.textSecondary }}>{summary.filename}</div>
+      <h2 className="rg-display mb-2 text-4xl sm:text-5xl">
+        <span className="sr-only">Analysis Summary: </span>
+        {total} {total === 1 ? 'smell' : 'smells'} in <em className="break-all">{summary.filename}</em>
+      </h2>
+      <p className="mb-6 text-[14px]" style={{ color: COLORS.textSecondary }}>
+        {total === 0 ? 'Nothing crossed a threshold.' : 'Pick a finding below to see why it was flagged and what to refactor.'}
+      </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Classes" value={summary.n_classes} accent={COLORS.info} icon={Box} delay={0} />
         <Stat label="Methods" value={summary.n_methods} accent={COLORS.info} icon={FunctionSquare} delay={40} />
