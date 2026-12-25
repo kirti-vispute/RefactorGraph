@@ -380,7 +380,7 @@ browser):
 | `GITHUB_TOKEN` | Higher GitHub rate limit, private repos, PR comments. Needs read access to contents/PRs/checks, and write access to issues/PRs only for comments. |
 | `GITHUB_WEBHOOK_SECRET` | Enables `/webhooks/github`. |
 | `ALLOW_UI_PR_COMMENTS=1` | Lets the UI's "post as a PR comment" checkbox work (needs `GITHUB_TOKEN`). Off by default because the endpoint is unauthenticated: anyone reaching it could otherwise post comments with your token. The signed webhook is unaffected. |
-| `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Enable the PR assistant on a **free tier** (create the key yourself at console.groq.com, aistudio.google.com or openrouter.ai). Defaults: `llama-3.3-70b-versatile`, `gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct:free`. |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | Enable the PR assistant on a **free tier** (create the key yourself at console.groq.com, aistudio.google.com or openrouter.ai). Defaults: `llama-3.3-70b-versatile`, `gemini-3.5-flash-lite`, `meta-llama/llama-3.3-70b-instruct:free`. |
 | `ANTHROPIC_API_KEY` | Enables the PR assistant with Claude (default `claude-opus-5-5`). |
 | `PR_AGENT_PROVIDER`, `PR_AGENT_MODEL` | Force a provider (`groq`, `gemini`, `openrouter`, `anthropic`) / override its model. With several keys set, the first in that order is used. Without any key everything else still works. |
 | `REPO_MAX_ZIP_MB` / `REPO_MAX_FILES` / `REPO_MAX_FILE_KB` / `REPO_MAX_TOTAL_PY_MB` | Archive limits (defaults 1024 / 400 / 1000 / 60). `REPO_MAX_ENTRIES` (default 100000) caps files inside the archive. |

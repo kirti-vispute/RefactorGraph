@@ -37,7 +37,7 @@ from typing import Dict, List, Optional
 PROVIDERS = {
     "anthropic": {"key": "ANTHROPIC_API_KEY", "model": "claude-opus-5-5", "base": None},
     "groq": {"key": "GROQ_API_KEY", "model": "llama-3.3-70b-versatile", "base": "https://api.groq.com/openai/v1"},
-    "gemini": {"key": "GEMINI_API_KEY", "model": "gemini-2.5-flash", "base": "https://generativelanguage.googleapis.com/v1beta/openai"},
+    "gemini": {"key": "GEMINI_API_KEY", "model": "gemini-3.5-flash-lite", "base": "https://generativelanguage.googleapis.com/v1beta/openai"},
     "openrouter": {"key": "OPENROUTER_API_KEY", "model": "meta-llama/llama-3.3-70b-instruct:free", "base": "https://openrouter.ai/api/v1"},
 }
 HTTP_TIMEOUT = 90.0
