@@ -15,9 +15,11 @@ from __future__ import annotations
 import json
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import github_client as gh
 from .inference import ModelBundle
@@ -242,3 +244,9 @@ async def github_webhook(request: Request):
     out = _submit("pr", f"{owner}/{repo}#{number}",
                   lambda job: run_pr_job(bundle, job, owner, repo, number, post_comment=post))
     return {"ok": True, **out, "will_comment": post}
+
+
+# Serve the built frontend when present (container deploy). Keep last: API routes win.
+_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _DIST.is_dir():
+    app.mount("/", StaticFiles(directory=_DIST, html=True), name="frontend")

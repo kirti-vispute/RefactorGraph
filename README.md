@@ -12,6 +12,18 @@ smells that hurt and names the refactoring for each.
 
 </div>
 
+## Try It
+
+- **[Live demo](https://forstudyuse01.github.io/refactorgraph-demo/)**: the real
+  interface with saved results from real runs (always online; it does not
+  analyze new code).
+- **Full app in [GitHub Codespaces](https://codespaces.new/kirti-vispute/RefactorGraph)**:
+  create a codespace, wait for the first install, and port 8000 opens with the
+  app. To share the link, set the port to *Public* in the **Ports** tab. Free
+  accounts get a monthly quota.
+
+The demo is rebuilt by hand: `VITE_DEMO=1 npm --prefix frontend run build -- --base=/refactorgraph-demo/`.
+
 ## Contents
 
 - [What It Does](#what-it-does)

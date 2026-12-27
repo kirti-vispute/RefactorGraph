@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 // Thrown for both HTTP-error responses and network failures so callers can
 // branch on a single error type; `.status` is null for network errors.
@@ -10,7 +10,37 @@ export class ApiError extends Error {
   }
 }
 
+// Demo build (static hosting): answer from results captured from the real backend.
+export const DEMO = !!import.meta.env.VITE_DEMO
+const saved = async (name) => (await fetch(`${import.meta.env.BASE_URL}demo/${name}`)).json()
+
+async function demoRequest(path, init) {
+  const url = new URL(path, 'http://demo')
+  const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+  const only = (what) => new ApiError(`This demo shows saved results only. ${what}`)
+
+  if (url.pathname === '/config') return { ai_assistant: false }
+  if (url.pathname === '/analyze') {
+    const { source, result } = await saved('sample.json')
+    if (body.source.replace(/\r/g, '').trim() === source.replace(/\r/g, '').trim()) return result
+    throw only('Press "Try a sample", then "Analyze Code".')
+  }
+  if (url.pathname === '/repo/github' && /pallets\/itsdangerous/i.test(body.repo)) return { job_id: 'demo' }
+  if (url.pathname.startsWith('/repo/jobs/')) {
+    if (!url.pathname.endsWith('/file')) return saved('repo.json')
+    const file = (await saved('repo-files.json'))[url.searchParams.get('path')]
+    if (file) return file
+    throw only('That file was not saved.')
+  }
+  if (url.pathname.startsWith('/repo/')) throw only('Enter pallets/itsdangerous.')
+  if (url.pathname === '/pr/analyze' && /click(#|\/pull\/)2784\b/i.test(body.pr)) return { job_id: 'demo' }
+  if (url.pathname === '/pr/analyze') throw only('Enter pallets/click#2784.')
+  if (url.pathname === '/pr/jobs/demo') return saved('pr.json')
+  throw only('The assistant is off here.')
+}
+
 async function request(path, init) {
+  if (DEMO) return demoRequest(path, init)
   let res
   try {
     res = await fetch(`${API_BASE}${path}`, init)

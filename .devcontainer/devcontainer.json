@@ -1,0 +1,10 @@
+{
+  "name": "RefactorGraph",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "22" } },
+  "containerEnv": { "CODEBERT_DTYPE": "float32" },
+  "postCreateCommand": "pip install -r backend/requirements.txt && cd frontend && npm ci && VITE_API_BASE_URL= npm run build",
+  "postAttachCommand": "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "RefactorGraph", "onAutoForward": "openBrowser" } }
+}
